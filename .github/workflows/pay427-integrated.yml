@@ -13,21 +13,15 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - name: Prepare PostgreSQL 17 on disposable runner
+      - name: Resolve official PostgreSQL 17.6 image before private inputs
         shell: bash
         run: |
           set -euo pipefail
-          if [[ ! -x /usr/lib/postgresql/17/bin/initdb ]]; then
-            candidate=$(apt-cache policy postgresql-17 | awk '/Candidate:/ {print $2;exit}')
-            if [[ -z "$candidate" || "$candidate" == "(none)" ]]; then
-              sudo apt-get update -qq
-              candidate=$(apt-cache policy postgresql-17 | awk '/Candidate:/ {print $2;exit}')
-            fi
-            [[ -n "$candidate" && "$candidate" != "(none)" ]] || { echo PAY436_PG17_UNAVAILABLE; exit 1; }
-            sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "postgresql-17=$candidate" >"$RUNNER_TEMP/pay436-install.log" 2>&1 || { echo PAY436_PG17_INSTALL_FAILED; exit 1; }
-          fi
-          /usr/lib/postgresql/17/bin/postgres --version
-          echo PAY436_PG17_READY
+          docker pull --quiet docker.io/library/postgres:17.6-bookworm >/dev/null || { echo PAY436_PG17_IMAGE_UNAVAILABLE; exit 1; }
+          image=$(docker image inspect --format '{{index .RepoDigests 0}}' docker.io/library/postgres:17.6-bookworm)
+          [[ "$image" =~ ^(docker.io/library/)?postgres@sha256:[0-9a-f]{64}$ ]] || { echo PAY436_IMAGE_DIGEST_INVALID; exit 1; }
+          printf 'PAY_QA_PG_IMAGE=%s\n' "$image" >> "$GITHUB_ENV"
+          printf 'PAY436_PG17_IMAGE_PIN=%s\n' "$image"
       - name: Read only pinned private inputs
         shell: bash
         env:
@@ -72,38 +66,38 @@ jobs:
               print("PAY436_PRIVATE_INPUTS_FAILED")
               raise SystemExit(1) from None
           PY
-      - name: Disposable native PostgreSQL test without network
+      - name: Disposable native PostgreSQL 17.6 test without network
         shell: bash
         run: |
           set -euo pipefail
           umask 077
-          shopt -s nullglob
-          bins=(/usr/lib/postgresql/17/bin/initdb)
-          [[ -x "${bins[0]:-}" ]] || { echo PAY436_POSTGRES_UNAVAILABLE; exit 1; }
-          PG_BIN=$(dirname "$(printf '%s\n' "${bins[@]}" | sort -V | tail -1)")
           cd "$PAY_QA_WORK"
-          mkdir -m 700 socket
-          if ! sudo unshare --net --setgid "$(id -g)" --setuid "$(id -u)" env -i PATH="$PG_BIN:/usr/bin:/bin" HOME="$PAY_QA_WORK" WORK="$PAY_QA_WORK" /bin/bash -eu -o pipefail -c '
-            cd "$WORK"
-            initdb -D "$WORK/pgdata" --auth=trust --no-locale -U qa >"$WORK/init.log" 2>&1
-            trap '"'"'pg_ctl -D "$WORK/pgdata" -m immediate -w stop >/dev/null 2>&1 || true'"'"' EXIT
-            pg_ctl -D "$WORK/pgdata" -l "$WORK/pg.log" -o "-c listen_addresses= -k $WORK/socket -p 55435" -w start >"$WORK/start.log" 2>&1
-            export PGHOST="$WORK/socket" PGPORT=55435 PGUSER=qa
-            createdb apois_pay436_hml
-            psql -X -v ON_ERROR_STOP=1 -d apois_pay436_hml -f lab/pay436-membership-acl-test.sql >"$WORK/test.log" 2>&1
-            grep -qx PAY436_PG17_ACL_OK "$WORK/test.log"
-          ' >"$PAY_QA_WORK/process.log" 2>&1; then
-            echo PAY436_NATIVE_TEST_FAILED
-            for name in init start test; do
-              if [[ -f "$PAY_QA_WORK/$name.log" ]]; then
-                echo "PAY436_STAGE_LOG_PRESENT_$name"
-                grep -E -o 'ERROR:|FATAL:|PANIC:|permission denied|syntax error|unexpected source constraints|server privilege missing|HML only|could not start server' "$PAY_QA_WORK/$name.log" | sort -u || true
+          if ! tar -C lab -cf - pay436-membership-acl-review.sql pay436-membership-acl-test.sql |
+            docker run --rm -i --pull never --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user postgres --tmpfs /tmp:rw,nosuid,nodev,size=256m,mode=1777 --entrypoint /bin/bash "$PAY_QA_PG_IMAGE" -eu -o pipefail -c '
+              umask 077
+              D=$(mktemp -d /tmp/pay436.XXXXXX)
+              tar --no-same-owner -xf - -C "$D"
+              mkdir "$D/socket"
+              initdb -D "$D/data" --auth=trust --no-locale -U qa >"$D/init.log" 2>&1
+              trap '"'"'pg_ctl -D "$D/data" -m immediate -w stop >/dev/null 2>&1 || true'"'"' EXIT
+              pg_ctl -D "$D/data" -l "$D/pg.log" -o "-c listen_addresses= -k $D/socket -p 55436" -w start >"$D/start.log" 2>&1
+              export PGHOST="$D/socket" PGPORT=55436 PGUSER=qa
+              createdb apois_pay436_hml
+              if ! psql -X -v ON_ERROR_STOP=1 -d apois_pay436_hml -f "$D/pay436-membership-acl-test.sql" >"$D/test.log" 2>&1; then
+                grep -E -o "ERROR:|FATAL:|PANIC:|permission denied|syntax error|unexpected ownership or RLS|unexpected client role inheritance|unexpected column grants|unexpected client table privilege|unexpected client column privilege|existing backend privilege missing" "$D/test.log" | sort -u >&2 || true
+                exit 1
               fi
-            done
+              grep -qx PAY436_PG17_ACL_OK "$D/test.log"
+              postgres --version
+              echo PAY436_PG17_ACL_OK
+            ' >"$PAY_QA_WORK/process.log" 2>&1; then
+            echo PAY436_NATIVE_TEST_FAILED
+            grep -E -o 'ERROR:|FATAL:|PANIC:|permission denied|syntax error|unexpected ownership or RLS|unexpected client role inheritance|unexpected column grants|unexpected client table privilege|unexpected client column privilege|existing backend privilege missing' "$PAY_QA_WORK/process.log" | sort -u || true
             exit 1
           fi
+          grep -qx PAY436_PG17_ACL_OK "$PAY_QA_WORK/process.log"
+          grep -E '^postgres \(PostgreSQL\) 17\.6' "$PAY_QA_WORK/process.log"
           echo PAY436_NATIVE_PG_TEST_OK
-          "$PG_BIN/postgres" --version
       - name: Remove private staging
         if: always()
         shell: bash

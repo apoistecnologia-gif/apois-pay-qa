@@ -75,7 +75,7 @@ jobs:
           umask 077
           cd "$PAY_QA_WORK"
           bash -n scripts/pay457-prepare-monthly-key.sh
-          sed -n "/^import {constants as C/,"'$'"/p" scripts/pay457-prepare-monthly-key.sh | sed '/^JS$/d' | "$PAY_QA_NODE" --input-type=module --check
+          awk '/^import [{]constants as C/{inside=1} /^JS$/{inside=0} inside' scripts/pay457-prepare-monthly-key.sh | "$PAY_QA_NODE" --input-type=module --check
           if ! sudo -n unshare --net -- /usr/bin/setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- /usr/bin/env -i PATH="$(dirname "$PAY_QA_NODE"):/usr/bin:/bin" HOME="$PAY_QA_WORK" "$PAY_QA_NODE" --no-warnings --test --test-reporter=tap test/pay457-monthly-operational-host.test.mjs >"$PAY_QA_WORK/tap.log" 2>&1; then
             echo PAY457_TEST_FAILED
             grep -E '^# (tests|pass|fail) [0-9]+$|ERR_MODULE_NOT_FOUND' "$PAY_QA_WORK/tap.log" || true

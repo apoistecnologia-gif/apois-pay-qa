@@ -1,4 +1,4 @@
-name: PAY459 consolidated schema transaction review
+name: PAY460 consolidated monthly extensions review
 on:
   push:
     branches: ['qa/pay422-integrated-20261213']
@@ -22,7 +22,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          PINS_JSON = "{\"docs/review/pay459-managed-membership-transaction.sql\":\"e7dd4e41bfd0191bbabfa54ec823f3cddb72acb9\",\"lab/pay459-managed-membership-review-test.sql\":\"3beef0c6868f9ec02658a303eec9e8e3d384d1f1\",\"src/monthly-pix-contract.mjs\":\"8841a8c1db35b12cfc6a7406de94fe709045748b\",\"src/monthly-plan-catalog.mjs\":\"486fe25949f889fca86ba17165ed4b98cf34b794\"}"
+          PINS_JSON = "{\"docs/review/pay459-managed-membership-transaction.sql\":\"e7dd4e41bfd0191bbabfa54ec823f3cddb72acb9\",\"docs/review/pay460-monthly-operational-extensions.sql\":\"0d26a62b05d1a41df362d7937ea55978068489e2\",\"lab/pay460-monthly-operational-extensions-test.sql\":\"51de13bd3534e79074614f1a15f4adce1288ca80\",\"src/monthly-native-pg.mjs\":\"df0f8628cc2fcec170426a062ab76c534248c55a\"}"
           import base64, hashlib, json, os, pathlib, tempfile, urllib.request
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -78,7 +78,7 @@ jobs:
           cd "$PAY_QA_WORK"
           name="apois-pay459-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           docker run -d --rm --name "$name" --pull never --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user postgres --tmpfs /tmp:rw,nosuid,nodev,size=256m,mode=1777 -e PGHOST=/tmp/pay459/socket -e PGPORT=55440 -e PGUSER=qa --entrypoint /bin/sleep docker.io/library/postgres@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3 infinity >/dev/null
-          if ! tar -cf - docs/review/pay459-managed-membership-transaction.sql lab/pay459-managed-membership-review-test.sql |
+          if ! tar -cf - docs/review/pay459-managed-membership-transaction.sql docs/review/pay460-monthly-operational-extensions.sql lab/pay460-monthly-operational-extensions-test.sql |
             docker exec -i "$name" /bin/bash -eu -o pipefail -c '
               umask 077
               D=/tmp/pay459
@@ -88,22 +88,15 @@ jobs:
               initdb -D "$D/data" --auth=trust --no-locale -U qa >"$D/init.log" 2>&1
               pg_ctl -D "$D/data" -l "$D/pg.log" -o "-c listen_addresses= -k $D/socket -p 55440" -w start >"$D/start.log" 2>&1
               createdb apois_pay459_review
-              psql -X -v ON_ERROR_STOP=1 -d apois_pay459_review -v VERBOSITY=sqlstate -f "$D/lab/pay459-managed-membership-review-test.sql" >"$D/test.log" 2>&1
-              grep -qx PAY459_REVIEW_TRANSACTION_OK "$D/test.log"
-              grep "^PAY459_HASH " "$D/test.log"
+              psql -X -v ON_ERROR_STOP=1 -d apois_pay459_review -v VERBOSITY=sqlstate -f "$D/lab/pay460-monthly-operational-extensions-test.sql" >"$D/test.log" 2>&1
+              grep -qx PAY460_CONSOLIDATED_EXTENSIONS_OK "$D/test.log"
             ' >"$PAY_QA_WORK/hash.log" 2>&1; then
-            echo PAY459_SQL_FAILED
+            echo PAY460_SQL_FAILED
             docker exec "$name" /bin/bash -c 'grep -E "^psql:.*:[0-9]+: ERROR: +[A-Z0-9]{5}$" /tmp/pay459/test.log || true'
             exit 1
           fi
-          sudo -n unshare --net -- /usr/bin/setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- /usr/bin/env -i PATH="$(dirname "$PAY_QA_NODE"):/usr/bin:/bin" HOME="$PAY_QA_WORK" "$PAY_QA_NODE" --input-type=module -e '
-            import {readFileSync} from "node:fs";
-            import {operationalMonthlyReservation} from "./src/monthly-pix-contract.mjs";
-            const [mark,dueDate,key,snapshot,ref,idem]=readFileSync("hash.log","utf8").trim().split(" ");
-            const r=operationalMonthlyReservation({driverId:"00000000-0000-4000-8000-000000000002",dueDate,monthlyFeeCents:9990,provider:"mercadopago",status:"pending",termsVersion:"pay440"});
-            if(mark!=="PAY459_HASH"||r.obligationKey!==key||r.snapshotHash!==snapshot||r.externalReference!==ref||r.idempotencyKey!==idem)process.exit(1);
-          '
-          echo PAY459_REVIEW_TRANSACTION_AND_HASH_PARITY_OK
+          "$PAY_QA_NODE" --check src/monthly-native-pg.mjs
+          echo PAY460_CONSOLIDATED_EXTENSIONS_AND_BRIDGE_SYNTAX_OK
       - name: Remove isolated PG container
         if: always()
         run: |

@@ -1,4 +1,4 @@
-name: PAY461 native transport boundary and installation review
+name: PAY462 exact dormant installation under restricted administrator
 on:
   push:
     branches: ['qa/pay422-integrated-20261213']
@@ -22,7 +22,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          PINS_JSON = "{\"src/monthly-notice-channels.mjs\":\"e56bae7fd799e074e8dd970a0f6ee7595d40a28e\",\"src/monthly-notice-identity.mjs\":\"5f7605b492cea11692f901b8b43d1e86b7758cef\",\"src/monthly-pix-contract.mjs\":\"8841a8c1db35b12cfc6a7406de94fe709045748b\",\"src/monthly-pix-reservation.mjs\":\"0a9bc0bfbecb3e443844febcaef02671e243c84e\",\"src/monthly-plan-catalog.mjs\":\"486fe25949f889fca86ba17165ed4b98cf34b794\",\"src/monthly-renewal-clock.mjs\":\"923265fbf5915309b2e2945850513b8386e03122\",\"src/security.mjs\":\"f8631da13fa2bf2e272b61a1efb468f32d85ad47\",\"src/split.mjs\":\"b786c209c589ede3c816613f1cd7ec5b46ea4ba1\",\"src/mercadopago-orders-contract.mjs\":\"1453678404f0fccffbcea952adb88670685e987b\",\"src/mercadopago-reserved-monthly.mjs\":\"1d8d17fbc24ff9350c39b7cf0fe40dde445f18ed\",\"src/private-proof-orders-capture.mjs\":\"b3bf691a38e4336dfc46b6746a76f5a96ee7dc94\",\"src/private-proof-issuance-custody.mjs\":\"3d3f229072deb343692b6b18bebd2179b94cd709\",\"src/private-proof-executor-supervisor.mjs\":\"8eb4e84aedd2f2bf5e3a1a25ccf4f9b3c745a47c\",\"src/private-proof-executor-host-admission.mjs\":\"9a3c8692f6733fb20985bf7196c264e14c971478\",\"src/private-proof-native-orders-read.mjs\":\"3af240cf0a1baa6dcd7129ba57714d0cb9457a22\",\"src/private-proof-executor-process-check.mjs\":\"baa99d16e6070deace12c18b2e9b27745b4cd006\",\"src/private-proof-lookup-custody.mjs\":\"419b98a2cb1bb8c115c2c14535fcacb934f984a7\",\"src/private-proof-administrative-coordinator.mjs\":\"a4adf73ec43a0bf2ce07e7bc186b145ea16f3bca\",\"src/private-proof-custody-admission.mjs\":\"5118297817bb1b0c6c27e608bc3da25b184f24f0\",\"src/private-proof-executor-boundary.mjs\":\"cbbff23c430001cd81ab81ef691ba477cc56deeb\",\"src/private-proof-evidence-attestation.mjs\":\"22d832be263b8f46cf9d3234c2ca94a2b0e8747c\",\"src/private-proof-issuance-host-policy.mjs\":\"9c338de2c813850edb685b77d6fdc0feaced6070\",\"src/private-proof-release-report-preview.mjs\":\"8abf6b74c5d20481c33a9a1aa1c2ac7355ef623d\",\"src/private-proof-reconciliation-preview.mjs\":\"66034f0352bcee9f56a23ee356e8c6685ba62441\",\"src/private-proof-empty-snapshot.mjs\":\"0fe3d8293bd776c1737020d959d77a8d327138c3\",\"src/monthly-native-admission.mjs\":\"be1071adf86023b860914d4e79506f57a37d8077\",\"src/monthly-native-pg.mjs\":\"e2cb5cf826e7900d6ce2a588bce1a85d98bf6498\",\"src/private-proof-executor-worker.mjs\":\"9bdd2844208a24cf2ecc1df80138aa717562f55f\",\"src/monthly-operational-host.mjs\":\"ac50f23bbd4a97611cc5cdef0fe8379febce03e9\",\"test/pay458-monthly-operational-admission.test.mjs\":\"7a30a77365f91c494ce0e1cb888f1a4460257691\",\"src/mercadopago-production-signal-verifier.mjs\":\"3d4c4cc3dac2893eccbedd36cf1dc143f0013a45\",\"src/mercadopago-orders-webhook.mjs\":\"8241acb13c1ad16d53e13b4d71445c5505e0a6cf\",\"src/mercadopago-webhook-inbox.mjs\":\"5d6a27eb9a96534345023c14ece55f0153b0e95c\",\"test/pay461-monthly-native-gate.test.mjs\":\"6d41d536d22cafb195c7bfffd20330aebba47bef\",\"docs/review/pay459-managed-membership-transaction.sql\":\"e7dd4e41bfd0191bbabfa54ec823f3cddb72acb9\",\"docs/review/pay460-monthly-operational-extensions.sql\":\"29cb5b7279542706aa95067778012af506c80df2\",\"lab/pay460-monthly-operational-extensions-test.sql\":\"e1198e8cb696ab28af26318a660d128986faeda7\"}"
+          PINS_JSON = "{\"docs/review/pay462-install-dormant.sql\":\"c2123ef339ec4c5162bafbfa4ff0f4f15133676e\",\"lab/pay462-install-dormant-test.sql\":\"7766a73361333f39e304a5757be1a5841e86043b\"}"
           import base64, hashlib, json, os, pathlib, tempfile, urllib.request
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -59,18 +59,7 @@ jobs:
               print("PAY451_PRIVATE_INPUTS_FAILED")
               raise SystemExit(1) from None
           PY
-      - name: Select installed Node 22 or 24
-        shell: bash
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          bins=(/opt/hostedtoolcache/node/22.*/x64/bin/node /opt/hostedtoolcache/node/24.*/x64/bin/node)
-          (( ${#bins[@]} > 0 )) || { echo PAY451_NODE_UNAVAILABLE; exit 1; }
-          NODE_BIN=$(printf '%s\n' "${bins[@]}" | sort -V | tail -1)
-          "$NODE_BIN" --no-warnings -e 'require("node:sqlite"); if (+process.versions.node.split(".")[0] < 22) process.exit(1)'
-          echo "PAY_QA_NODE=$NODE_BIN" >> "$GITHUB_ENV"
-          echo PAY451_NODE_READY
-      - name: Execute consolidated review in disposable PG17
+      - name: Install dormant candidate in isolated PG17
         shell: bash
         run: |
           set -euo pipefail
@@ -78,7 +67,7 @@ jobs:
           cd "$PAY_QA_WORK"
           name="apois-pay459-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           docker run -d --rm --name "$name" --pull never --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user postgres --tmpfs /tmp:rw,nosuid,nodev,size=256m,mode=1777 -e PGHOST=/tmp/pay459/socket -e PGPORT=55440 -e PGUSER=qa --entrypoint /bin/sleep docker.io/library/postgres@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3 infinity >/dev/null
-          if ! tar -cf - docs/review/pay459-managed-membership-transaction.sql docs/review/pay460-monthly-operational-extensions.sql lab/pay460-monthly-operational-extensions-test.sql |
+          if ! tar -cf - docs/review/pay462-install-dormant.sql lab/pay462-install-dormant-test.sql |
             docker exec -i "$name" /bin/bash -eu -o pipefail -c '
               umask 077
               D=/tmp/pay459
@@ -87,25 +76,14 @@ jobs:
               mkdir "$D/socket"
               initdb -D "$D/data" --auth=trust --no-locale -U qa >"$D/init.log" 2>&1
               pg_ctl -D "$D/data" -l "$D/pg.log" -o "-c listen_addresses= -k $D/socket -p 55440" -w start >"$D/start.log" 2>&1
-              createdb apois_pay459_review
-              psql -X -v ON_ERROR_STOP=1 -d apois_pay459_review -v VERBOSITY=sqlstate -f "$D/lab/pay460-monthly-operational-extensions-test.sql" >"$D/test.log" 2>&1
-              grep -qx PAY460_CONSOLIDATED_EXTENSIONS_OK "$D/test.log"
-              grep -qx PAY461_REVIEW_DEPLOYMENT_DORMANT_OK "$D/test.log"
-            ' >"$PAY_QA_WORK/hash.log" 2>&1; then
-            echo PAY460_SQL_FAILED
+              psql -X -v ON_ERROR_STOP=1 -d postgres -v VERBOSITY=sqlstate -f "$D/lab/pay462-install-dormant-test.sql" >"$D/test.log" 2>&1
+              grep -qx PAY462_DORMANT_INSTALL_NON_SUPERUSER_OK "$D/test.log"
+            ' >/dev/null 2>&1; then
+            echo PAY462_SQL_FAILED
             docker exec "$name" /bin/bash -c 'grep -E "^psql:.*:[0-9]+: ERROR: +[A-Z0-9]{5}$" /tmp/pay459/test.log || true'
             exit 1
           fi
-          for source in src/monthly-native-pg.mjs src/private-proof-executor-worker.mjs src/private-proof-executor-supervisor.mjs src/private-proof-native-orders-read.mjs src/private-proof-executor-process-check.mjs src/monthly-operational-host.mjs; do "$PAY_QA_NODE" --check "$source"; done
-          if ! sudo -n unshare --net -- /usr/bin/setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- /usr/bin/env -i PATH="$(dirname "$PAY_QA_NODE"):/usr/bin:/bin" HOME="$PAY_QA_WORK" "$PAY_QA_NODE" --no-warnings --test --test-reporter=tap test/pay458-monthly-operational-admission.test.mjs test/pay461-monthly-native-gate.test.mjs >"$PAY_QA_WORK/tap.log" 2>&1; then
-            echo PAY461_NODE_TEST_FAILED
-            grep -E '^# (tests|pass|fail) [0-9]+$|ERR_MODULE_NOT_FOUND|SyntaxError:' "$PAY_QA_WORK/tap.log" || true
-            exit 1
-          fi
-          grep -qx '# pass 3' "$PAY_QA_WORK/tap.log"
-          grep -qx '# fail 0' "$PAY_QA_WORK/tap.log"
-          echo PAY461_NATIVE_GATE_AND_REGRESSION_OK=3
-          echo PAY461_REVIEW_DEPLOYMENT_DORMANT_OK
+          echo PAY462_DORMANT_INSTALL_NON_SUPERUSER_OK
       - name: Remove isolated PG container
         if: always()
         run: |

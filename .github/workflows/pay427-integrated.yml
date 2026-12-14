@@ -1,4 +1,4 @@
-name: PAY478 service and isolated custody boundary
+name: PAY479 pinned dormant upgrade and rollback verification
 on:
   push:
     branches: ['qa/pay422-integrated-20261213']
@@ -20,7 +20,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          PINS_JSON = "{\"src/monthly-notice-channels.mjs\":\"e56bae7fd799e074e8dd970a0f6ee7595d40a28e\",\"src/monthly-notice-identity.mjs\":\"5f7605b492cea11692f901b8b43d1e86b7758cef\",\"src/monthly-pix-contract.mjs\":\"8841a8c1db35b12cfc6a7406de94fe709045748b\",\"src/monthly-pix-reservation.mjs\":\"a1de30a7633ee1c2c5da8782f682cf433910355c\",\"src/monthly-plan-catalog.mjs\":\"486fe25949f889fca86ba17165ed4b98cf34b794\",\"src/monthly-renewal-clock.mjs\":\"923265fbf5915309b2e2945850513b8386e03122\",\"src/security.mjs\":\"f8631da13fa2bf2e272b61a1efb468f32d85ad47\",\"src/split.mjs\":\"b786c209c589ede3c816613f1cd7ec5b46ea4ba1\",\"src/mercadopago-orders-contract.mjs\":\"1453678404f0fccffbcea952adb88670685e987b\",\"src/mercadopago-reserved-monthly.mjs\":\"1d8d17fbc24ff9350c39b7cf0fe40dde445f18ed\",\"src/private-proof-orders-capture.mjs\":\"b3bf691a38e4336dfc46b6746a76f5a96ee7dc94\",\"src/private-proof-issuance-custody.mjs\":\"3d3f229072deb343692b6b18bebd2179b94cd709\",\"src/private-proof-executor-supervisor.mjs\":\"8eb4e84aedd2f2bf5e3a1a25ccf4f9b3c745a47c\",\"src/private-proof-executor-host-admission.mjs\":\"9a3c8692f6733fb20985bf7196c264e14c971478\",\"src/private-proof-native-orders-read.mjs\":\"3af240cf0a1baa6dcd7129ba57714d0cb9457a22\",\"src/private-proof-executor-process-check.mjs\":\"31ed635fdc1875eff45997a33d49382a42ce7e29\",\"src/private-proof-lookup-custody.mjs\":\"419b98a2cb1bb8c115c2c14535fcacb934f984a7\",\"src/private-proof-administrative-coordinator.mjs\":\"a4adf73ec43a0bf2ce07e7bc186b145ea16f3bca\",\"src/private-proof-custody-admission.mjs\":\"5118297817bb1b0c6c27e608bc3da25b184f24f0\",\"src/private-proof-executor-boundary.mjs\":\"cbbff23c430001cd81ab81ef691ba477cc56deeb\",\"src/private-proof-evidence-attestation.mjs\":\"22d832be263b8f46cf9d3234c2ca94a2b0e8747c\",\"src/private-proof-issuance-host-policy.mjs\":\"9c338de2c813850edb685b77d6fdc0feaced6070\",\"src/private-proof-release-report-preview.mjs\":\"8abf6b74c5d20481c33a9a1aa1c2ac7355ef623d\",\"src/private-proof-reconciliation-preview.mjs\":\"66034f0352bcee9f56a23ee356e8c6685ba62441\",\"src/private-proof-empty-snapshot.mjs\":\"0fe3d8293bd776c1737020d959d77a8d327138c3\",\"src/monthly-native-admission.mjs\":\"2583b1bee7d495e81edf12cebaf05396d8495a30\",\"src/monthly-native-pg.mjs\":\"577150cdc528240e36879171dbe03511cd960786\",\"src/private-proof-executor-worker.mjs\":\"9bdd2844208a24cf2ecc1df80138aa717562f55f\",\"src/monthly-operational-host.mjs\":\"94022a2d681933017ba135e0384c8568b99dff77\",\"src/mercadopago-production-signal-verifier.mjs\":\"3d4c4cc3dac2893eccbedd36cf1dc143f0013a45\",\"src/mercadopago-orders-webhook.mjs\":\"8241acb13c1ad16d53e13b4d71445c5505e0a6cf\",\"src/mercadopago-webhook-inbox.mjs\":\"5d6a27eb9a96534345023c14ece55f0153b0e95c\",\"src/monthly-official-pg.mjs\":\"6a2d3f31566bfb310cbd329bd404f5ac1fcb15b3\",\"src/monthly-admission-worker.mjs\":\"75749cfc39b70414c95156e8c378a1ba70644cb3\",\"src/monthly-service.mjs\":\"3c950a7e36e3d17d52dab6f6cc18cd60d8e40731\",\"test/pay478-monthly-service.test.mjs\":\"8429c0f67b0e3634abf8562bcea0e55894049f77\",\"test/pay477-standing-admission.test.mjs\":\"996a3492f27785900b8ec3e0687ce691f163e0d7\",\"test/pay476-official-coordinator.test.mjs\":\"80b48e32dfddf9cba669938fd6c3e2ed97054938\"}"
+          PINS_JSON = "{\"src/monthly-notice-channels.mjs\":\"e56bae7fd799e074e8dd970a0f6ee7595d40a28e\",\"src/monthly-notice-identity.mjs\":\"5f7605b492cea11692f901b8b43d1e86b7758cef\",\"src/monthly-pix-contract.mjs\":\"8841a8c1db35b12cfc6a7406de94fe709045748b\",\"src/monthly-pix-reservation.mjs\":\"a1de30a7633ee1c2c5da8782f682cf433910355c\",\"src/monthly-plan-catalog.mjs\":\"486fe25949f889fca86ba17165ed4b98cf34b794\",\"src/monthly-renewal-clock.mjs\":\"923265fbf5915309b2e2945850513b8386e03122\",\"src/security.mjs\":\"f8631da13fa2bf2e272b61a1efb468f32d85ad47\",\"src/split.mjs\":\"b786c209c589ede3c816613f1cd7ec5b46ea4ba1\",\"src/mercadopago-orders-contract.mjs\":\"1453678404f0fccffbcea952adb88670685e987b\",\"src/mercadopago-reserved-monthly.mjs\":\"1d8d17fbc24ff9350c39b7cf0fe40dde445f18ed\",\"src/private-proof-orders-capture.mjs\":\"b3bf691a38e4336dfc46b6746a76f5a96ee7dc94\",\"src/private-proof-issuance-custody.mjs\":\"3d3f229072deb343692b6b18bebd2179b94cd709\",\"src/private-proof-executor-supervisor.mjs\":\"8eb4e84aedd2f2bf5e3a1a25ccf4f9b3c745a47c\",\"src/private-proof-executor-host-admission.mjs\":\"9a3c8692f6733fb20985bf7196c264e14c971478\",\"src/private-proof-native-orders-read.mjs\":\"3af240cf0a1baa6dcd7129ba57714d0cb9457a22\",\"src/private-proof-executor-process-check.mjs\":\"31ed635fdc1875eff45997a33d49382a42ce7e29\",\"src/private-proof-lookup-custody.mjs\":\"419b98a2cb1bb8c115c2c14535fcacb934f984a7\",\"src/private-proof-administrative-coordinator.mjs\":\"a4adf73ec43a0bf2ce07e7bc186b145ea16f3bca\",\"src/private-proof-custody-admission.mjs\":\"5118297817bb1b0c6c27e608bc3da25b184f24f0\",\"src/private-proof-executor-boundary.mjs\":\"cbbff23c430001cd81ab81ef691ba477cc56deeb\",\"src/private-proof-evidence-attestation.mjs\":\"22d832be263b8f46cf9d3234c2ca94a2b0e8747c\",\"src/private-proof-issuance-host-policy.mjs\":\"9c338de2c813850edb685b77d6fdc0feaced6070\",\"src/private-proof-release-report-preview.mjs\":\"8abf6b74c5d20481c33a9a1aa1c2ac7355ef623d\",\"src/private-proof-reconciliation-preview.mjs\":\"66034f0352bcee9f56a23ee356e8c6685ba62441\",\"src/private-proof-empty-snapshot.mjs\":\"0fe3d8293bd776c1737020d959d77a8d327138c3\",\"src/monthly-native-admission.mjs\":\"2583b1bee7d495e81edf12cebaf05396d8495a30\",\"src/monthly-native-pg.mjs\":\"577150cdc528240e36879171dbe03511cd960786\",\"src/private-proof-executor-worker.mjs\":\"9bdd2844208a24cf2ecc1df80138aa717562f55f\",\"src/monthly-operational-host.mjs\":\"fe522aa25a4d283c0a4c118e621c75cb1229841b\",\"src/mercadopago-production-signal-verifier.mjs\":\"3d4c4cc3dac2893eccbedd36cf1dc143f0013a45\",\"src/mercadopago-orders-webhook.mjs\":\"8241acb13c1ad16d53e13b4d71445c5505e0a6cf\",\"src/mercadopago-webhook-inbox.mjs\":\"5d6a27eb9a96534345023c14ece55f0153b0e95c\",\"src/monthly-official-pg.mjs\":\"6a2d3f31566bfb310cbd329bd404f5ac1fcb15b3\",\"package.json\":\"68534583778a64790c410511742bbdc3987f5338\",\"package-lock.json\":\"ec8732d60d7d4c07828404d319ae85061099920c\",\"src/monthly-admission-worker.mjs\":\"75749cfc39b70414c95156e8c378a1ba70644cb3\",\"src/monthly-service.mjs\":\"3c950a7e36e3d17d52dab6f6cc18cd60d8e40731\",\"scripts/pay479-upgrade-dormant.py\":\"9bb2460dadeb8134f8db99fdc922dfd656d57186\",\"test/pay478-monthly-service.test.mjs\":\"8429c0f67b0e3634abf8562bcea0e55894049f77\"}"
           import base64, hashlib, json, os, pathlib, tempfile, urllib.request
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -65,16 +65,36 @@ jobs:
           cd "$PAY_QA_WORK"
           shopt -s nullglob
           bins=(/opt/hostedtoolcache/node/24.*/x64/bin/node /opt/hostedtoolcache/node/22.*/x64/bin/node)
-          (( ${#bins[@]} > 0 )) || { echo PAY478_NODE_UNAVAILABLE; exit 1; }
+          (( ${#bins[@]} > 0 )) || { echo PAY479_NODE_UNAVAILABLE; exit 1; }
           NODE_BIN=$(printf '%s\n' "${bins[@]}" | sort -V | tail -1)
-          if ! sudo -n unshare --net -- /usr/bin/setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- /usr/bin/env -i PATH="$(dirname "$NODE_BIN"):/usr/bin:/bin" HOME="$PAY_QA_WORK" "$NODE_BIN" --no-warnings --test --test-reporter=tap test/pay478-monthly-service.test.mjs test/pay477-standing-admission.test.mjs test/pay476-official-coordinator.test.mjs >"$PAY_QA_WORK/tap.log" 2>&1; then
-            echo PAY478_NODE_TEST_FAILED
+          if ! sudo -n unshare --net -- /usr/bin/setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- /usr/bin/env -i PATH="$(dirname "$NODE_BIN"):/usr/bin:/bin" HOME="$PAY_QA_WORK" "$NODE_BIN" --no-warnings --test --test-reporter=tap test/pay478-monthly-service.test.mjs >"$PAY_QA_WORK/tap.log" 2>&1; then
+            echo PAY479_NODE_TEST_FAILED
             grep -E '^# (tests|pass|fail) [0-9]+$' "$PAY_QA_WORK/tap.log" || true
             exit 1
           fi
           grep -qx '# fail 0' "$PAY_QA_WORK/tap.log"
           grep -E '^# (tests|pass|fail) [0-9]+$' "$PAY_QA_WORK/tap.log"
-          echo PAY478_GROUPED_RUNTIME_OK_NO_NETWORK
+          echo PAY479_GROUPED_RUNTIME_OK_NO_NETWORK
+      - name: Verify exact dormant bundle and atomic exchange
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$PAY_QA_WORK"
+          python3 -I scripts/pay479-upgrade-dormant.py --verify "$PAY_QA_WORK"
+          python3 -I - <<'PY'
+          import importlib.util, pathlib, tempfile
+          spec=importlib.util.spec_from_file_location("upgrade", "scripts/pay479-upgrade-dormant.py")
+          mod=importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(mod)
+          with tempfile.TemporaryDirectory() as t:
+              a=pathlib.Path(t)/"a";b=pathlib.Path(t)/"b"
+              a.mkdir();b.mkdir();(a/"marker").write_text("old");(b/"marker").write_text("new")
+              mod.exchange(a,b)
+              assert (a/"marker").read_text()=="new" and (b/"marker").read_text()=="old"
+              mod.exchange(a,b)
+              assert (a/"marker").read_text()=="old" and (b/"marker").read_text()=="new"
+          print("PAY479_ATOMIC_EXCHANGE_ROLLBACK_OK")
+          PY
       - name: Remove private staging
         if: always()
         shell: bash

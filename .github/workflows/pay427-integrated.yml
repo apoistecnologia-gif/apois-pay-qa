@@ -1,11 +1,11 @@
-name: PAY441 contract reservation QA
+name: PAY442 first-invoice and renewal anchor boundary QA
 on:
   push:
     branches: ['qa/pay422-integrated-20261213']
     paths: ['.github/workflows/pay427-integrated.yml']
 permissions: {}
 concurrency:
-  group: apois-pay441-integrated
+  group: apois-pay442-integrated
   cancel-in-progress: false
 jobs:
   proof:
@@ -13,6 +13,15 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
+      - name: Resolve official PostgreSQL 17.6 image before private inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker pull --quiet docker.io/library/postgres@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3 >/dev/null || { echo PAY442_PG17_IMAGE_UNAVAILABLE; exit 1; }
+          image=$(docker image inspect --format '{{index .RepoDigests 0}}' docker.io/library/postgres@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3)
+          [[ "$image" =~ ^(docker.io/library/)?postgres@sha256:[0-9a-f]{64}$ ]] || { echo PAY442_IMAGE_DIGEST_INVALID; exit 1; }
+          printf 'PAY_QA_PG_IMAGE=%s\n' "$image" >> "$GITHUB_ENV"
+          printf 'PAY442_PG17_IMAGE_PIN=%s\n' "$image"
       - name: Read only pinned private inputs
         shell: bash
         env:
@@ -20,7 +29,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          PINS_JSON = "{\"src/adjustments.mjs\":\"0b90d80fae92cee62c4278c021ce33387890a347\",\"src/audit-context.mjs\":\"adcea5dd789a13d5e2e27bcb3a6d837216b927d4\",\"src/c6/catalog.mjs\":\"7732ac174d79c5bdffb1360d7e09d5fafa3434aa\",\"src/c6/finance.mjs\":\"ded406c0f68b6c34da67cfefcd86695a15c53bb5\",\"src/c6/journal.mjs\":\"c1723554e17333c5a7544709c9c01962092873e1\",\"src/evidence.mjs\":\"b7f0c8513380fa8eff41c8235089019ff577d187\",\"src/financial.mjs\":\"5d0735fbe7300de59c7d85d9dd2afcb230c00622\",\"src/ledger.mjs\":\"db9065748d0e41d78f443cd7024463d6b88b23b7\",\"src/mercadopago-lookup-journal.mjs\":\"424f3d34c4c2de2e06880a4cbace040534598a53\",\"src/mercadopago-orders-contract.mjs\":\"1453678404f0fccffbcea952adb88670685e987b\",\"src/mercadopago-orders-webhook.mjs\":\"87fc9ca7cc7d46005ae68e43de957026357a4dda\",\"src/mercadopago-webhook-inbox.mjs\":\"8339c3532d68eff98dc6998c4cc964a859c289c6\",\"src/monitoring.mjs\":\"1dc2a9540ababf31791f8829f95e74c79cfa5215\",\"src/monthly-pix-contract.mjs\":\"9c59e742b2c269b456bf981ff05c8167e89cd454\",\"src/monthly-pix-reservation.mjs\":\"a1ba464971d375567c41ca85f6ff9e6ddb6c2fd0\",\"src/monthly-plan-catalog.mjs\":\"486fe25949f889fca86ba17165ed4b98cf34b794\",\"src/recipient-finance.mjs\":\"d858c7912bf825dfca446eca716cc00dcb32df57\",\"src/reconciliation.mjs\":\"224e4567292d2a176c1608dac096011901927c3e\",\"src/reports.mjs\":\"f12f5e55da4c211d67de3c175d711e5fa578358f\",\"src/review-center.mjs\":\"272c18da2bab9f36cc98db0bc8f3f8317a2fcfc0\",\"src/security.mjs\":\"f8631da13fa2bf2e272b61a1efb468f32d85ad47\",\"src/split.mjs\":\"b786c209c589ede3c816613f1cd7ec5b46ea4ba1\",\"src/store.mjs\":\"a8834f5c437f14870bac0cf2ce34c5078fd0b5a1\",\"src/tariff-catalog.mjs\":\"6695b39daddb2b9104aaeff14d3541aece5d5d5d\",\"src/tariffs.mjs\":\"5109258a57b68928000daad0371b5813cd10e516\",\"test/monthly-pix-reservation.test.mjs\":\"a44269789b5f9740e85dfa8301effc7c0b1fd495\"}"
+          PINS_JSON = "{\"src/adjustments.mjs\":\"0b90d80fae92cee62c4278c021ce33387890a347\",\"src/audit-context.mjs\":\"adcea5dd789a13d5e2e27bcb3a6d837216b927d4\",\"src/c6/catalog.mjs\":\"7732ac174d79c5bdffb1360d7e09d5fafa3434aa\",\"src/c6/finance.mjs\":\"ded406c0f68b6c34da67cfefcd86695a15c53bb5\",\"src/c6/journal.mjs\":\"c1723554e17333c5a7544709c9c01962092873e1\",\"src/evidence.mjs\":\"b7f0c8513380fa8eff41c8235089019ff577d187\",\"src/financial.mjs\":\"5d0735fbe7300de59c7d85d9dd2afcb230c00622\",\"src/ledger.mjs\":\"db9065748d0e41d78f443cd7024463d6b88b23b7\",\"src/mercadopago-lookup-journal.mjs\":\"424f3d34c4c2de2e06880a4cbace040534598a53\",\"src/mercadopago-orders-contract.mjs\":\"1453678404f0fccffbcea952adb88670685e987b\",\"src/mercadopago-orders-webhook.mjs\":\"87fc9ca7cc7d46005ae68e43de957026357a4dda\",\"src/mercadopago-webhook-inbox.mjs\":\"8339c3532d68eff98dc6998c4cc964a859c289c6\",\"src/monitoring.mjs\":\"1dc2a9540ababf31791f8829f95e74c79cfa5215\",\"src/monthly-pix-contract.mjs\":\"9c59e742b2c269b456bf981ff05c8167e89cd454\",\"src/monthly-pix-reservation.mjs\":\"30bcc8e493933b2e2ab75deb944b5349fa536f90\",\"src/monthly-plan-catalog.mjs\":\"486fe25949f889fca86ba17165ed4b98cf34b794\",\"src/recipient-finance.mjs\":\"d858c7912bf825dfca446eca716cc00dcb32df57\",\"src/reconciliation.mjs\":\"224e4567292d2a176c1608dac096011901927c3e\",\"src/reports.mjs\":\"f12f5e55da4c211d67de3c175d711e5fa578358f\",\"src/review-center.mjs\":\"272c18da2bab9f36cc98db0bc8f3f8317a2fcfc0\",\"src/security.mjs\":\"f8631da13fa2bf2e272b61a1efb468f32d85ad47\",\"src/split.mjs\":\"b786c209c589ede3c816613f1cd7ec5b46ea4ba1\",\"src/store.mjs\":\"a8834f5c437f14870bac0cf2ce34c5078fd0b5a1\",\"src/tariff-catalog.mjs\":\"6695b39daddb2b9104aaeff14d3541aece5d5d5d\",\"src/tariffs.mjs\":\"5109258a57b68928000daad0371b5813cd10e516\",\"test/monthly-pix-reservation.test.mjs\":\"e8a8d2256036cafb7ed1314a772d283934be9e7c\",\"lab/pay440-membership-schema-review.sql\":\"d4be80a9522d7ede59532962366f9cf246f8c348\",\"lab/pay440-membership-schema-test.sql\":\"bdd1583d53616613c5d103e780b6adbb1e656fd2\"}"
           import base64, hashlib, json, os, pathlib, tempfile, urllib.request
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -30,7 +39,7 @@ jobs:
               if not token:
                   raise ValueError("credential unavailable")
               os.umask(0o077)
-              root = pathlib.Path(tempfile.mkdtemp(prefix="apois-pay441-", dir=os.environ["RUNNER_TEMP"]))
+              root = pathlib.Path(tempfile.mkdtemp(prefix="apois-pay442-", dir=os.environ["RUNNER_TEMP"]))
               with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as f:
                   f.write("PAY_QA_WORK=" + str(root) + "\n")
               pins = json.loads(PINS_JSON)
@@ -52,9 +61,9 @@ jobs:
                   with dest.open("xb") as f:
                       f.write(data)
                   dest.chmod(0o400)
-              print("PAY441_PRIVATE_INPUTS_PINNED_OK=" + str(len(pins)))
+              print("PAY442_PRIVATE_INPUTS_PINNED_OK=" + str(len(pins)))
           except Exception:
-              print("PAY441_PRIVATE_INPUTS_FAILED")
+              print("PAY442_PRIVATE_INPUTS_FAILED")
               raise SystemExit(1) from None
           PY
       - name: Select installed Node 22 or 24
@@ -63,11 +72,11 @@ jobs:
           set -euo pipefail
           shopt -s nullglob
           bins=(/opt/hostedtoolcache/node/22.*/x64/bin/node /opt/hostedtoolcache/node/24.*/x64/bin/node)
-          (( ${#bins[@]} > 0 )) || { echo PAY441_NODE_UNAVAILABLE; exit 1; }
+          (( ${#bins[@]} > 0 )) || { echo PAY442_NODE_UNAVAILABLE; exit 1; }
           NODE_BIN=$(printf '%s\n' "${bins[@]}" | sort -V | tail -1)
           "$NODE_BIN" --no-warnings -e 'require("node:sqlite"); if (+process.versions.node.split(".")[0] < 22) process.exit(1)'
           echo "PAY_QA_NODE=$NODE_BIN" >> "$GITHUB_ENV"
-          echo PAY441_NODE_READY
+          echo PAY442_NODE_READY
       - name: Native tests with strict TAP counts without network
         shell: bash
         run: |
@@ -78,28 +87,60 @@ jobs:
           test_suite() {
             local label="$1" count="$2"; shift 2
             if ! sudo unshare --net --setgid "$(id -g)" --setuid "$(id -u)" env -i PATH="$(dirname "$PAY_QA_NODE"):/usr/bin:/bin" HOME="$PAY_QA_WORK" TMPDIR="$PAY_QA_WORK/scratch" "$PAY_QA_NODE" --test --test-reporter=tap "$@" >"$label.log" 2>&1; then
-              echo "PAY441_TEST_PROCESS_FAILED_$label"
+              echo "PAY442_TEST_PROCESS_FAILED_$label"
               grep -E '^# (tests|pass|fail|cancelled|skipped|todo) [0-9]+$' "$label.log" || true
               exit 1
             fi
             for metric in "tests $count" "pass $count" "fail 0" "cancelled 0" "skipped 0" "todo 0"; do
               if ! grep -qx "# $metric" "$label.log"; then
-                echo "PAY441_TAP_COUNT_MISMATCH_$label"
+                echo "PAY442_TAP_COUNT_MISMATCH_$label"
                 grep -E '^# (tests|pass|fail|cancelled|skipped|todo) [0-9]+$' "$label.log" || true
                 exit 1
               fi
             done
-            echo "PAY441_TAP_""$label""_VERIFIED=$count"
+            echo "PAY442_TAP_""$label""_VERIFIED=$count"
           }
           test_suite CONTRACT_RESERVATION 5 test/monthly-pix-reservation.test.mjs
-          echo PAY441_NEW_MANAGED_RESERVATION_TESTS=1
+          echo PAY442_NEW_MANAGED_RESERVATION_TESTS=1
+      - name: Disposable native PostgreSQL 17.6 test without network
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          cd "$PAY_QA_WORK"
+          if ! tar -C lab -cf - pay440-membership-schema-review.sql pay440-membership-schema-test.sql |
+            docker run --rm -i --pull never --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user postgres --tmpfs /tmp:rw,nosuid,nodev,size=256m,mode=1777 --entrypoint /bin/bash "$PAY_QA_PG_IMAGE" -eu -o pipefail -c '
+              umask 077
+              D=$(mktemp -d /tmp/pay440.XXXXXX)
+              tar --no-same-owner -xf - -C "$D"
+              mkdir "$D/socket"
+              initdb -D "$D/data" --auth=trust --no-locale -U qa >"$D/init.log" 2>&1
+              trap '"'"'pg_ctl -D "$D/data" -m immediate -w stop >/dev/null 2>&1 || true'"'"' EXIT
+              pg_ctl -D "$D/data" -l "$D/pg.log" -o "-c listen_addresses= -k $D/socket -p 55440" -w start >"$D/start.log" 2>&1
+              export PGHOST="$D/socket" PGPORT=55440 PGUSER=qa
+              createdb apois_pay440_hml
+              if ! psql -X -v ON_ERROR_STOP=1 -d apois_pay440_hml -f "$D/pay440-membership-schema-test.sql" >"$D/test.log" 2>&1; then
+                grep -E -o "ERROR:|FATAL:|PANIC:|permission denied|syntax error|unexpected ownership or RLS|unexpected client role inheritance|unexpected column grants|unexpected client table privilege|unexpected client column privilege|existing backend privilege missing" "$D/test.log" | sort -u >&2 || true
+                exit 1
+              fi
+              grep -qx PAY440_PG17_COMMERCIAL_GUARDS_OK "$D/test.log"
+              postgres --version
+              echo PAY440_PG17_COMMERCIAL_GUARDS_OK
+            ' >"$PAY_QA_WORK/process.log" 2>&1; then
+            echo PAY442_NATIVE_TEST_FAILED
+            grep -E -o 'ERROR:|FATAL:|PANIC:|permission denied|syntax error|unexpected ownership or RLS|unexpected client role inheritance|unexpected column grants|unexpected client table privilege|unexpected client column privilege|existing backend privilege missing' "$PAY_QA_WORK/process.log" | sort -u || true
+            exit 1
+          fi
+          grep -qx PAY440_PG17_COMMERCIAL_GUARDS_OK "$PAY_QA_WORK/process.log"
+          grep -E '^postgres \(PostgreSQL\) 17\.6' "$PAY_QA_WORK/process.log"
+          echo PAY442_NATIVE_PG_TEST_OK
       - name: Remove private staging
         if: always()
         shell: bash
         run: |
           set -euo pipefail
           if [[ -n "${PAY_QA_WORK:-}" ]]; then
-            case "$PAY_QA_WORK" in "$RUNNER_TEMP"/apois-pay441-*) rm -rf -- "$PAY_QA_WORK" ;; *) exit 1 ;; esac
+            case "$PAY_QA_WORK" in "$RUNNER_TEMP"/apois-pay442-*) rm -rf -- "$PAY_QA_WORK" ;; *) exit 1 ;; esac
             test ! -e "$PAY_QA_WORK"
           fi
-          echo PAY441_PRIVATE_STAGING_REMOVED
+          echo PAY442_PRIVATE_STAGING_REMOVED

@@ -77,17 +77,7 @@ jobs:
           sudo -n unshare --net -- /bin/bash -c 'test "$(ls /sys/class/net | wc -l)" -eq 1 && test -d /sys/class/net/lo' || { echo PAY447_NETWORK_ISOLATION_FAILED; exit 1; }
           if ! sudo -n unshare --net --setuid "$(id -u)" --setgid "$(id -g)" -- /usr/bin/env -i PATH="$(dirname "$PAY_QA_NODE"):/usr/bin:/bin" HOME="$PAY_QA_WORK" "$PAY_QA_NODE" --no-warnings --test test/mercadopago-reserved-monthly.test.mjs >"$PAY_QA_WORK/tap.log" 2>&1; then
             echo PAY447_NODE_TEST_FAILED
-            grep -E '^# (tests|pass|fail) [0-9]+      - name: Remove private staging
-        if: always()
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ -n "${PAY_QA_WORK:-}" ]]; then
-            case "$PAY_QA_WORK" in "$RUNNER_TEMP"/apois-pay447-*) rm -rf -- "$PAY_QA_WORK" ;; *) exit 1 ;; esac
-            test ! -e "$PAY_QA_WORK"
-          fi
-          echo PAY447_PRIVATE_STAGING_REMOVED
- "$PAY_QA_WORK/tap.log" || true
+            grep -E '^# (tests|pass|fail) [0-9]+$' "$PAY_QA_WORK/tap.log" || true
             exit 1
           fi
           grep -qx '# tests 4' "$PAY_QA_WORK/tap.log"

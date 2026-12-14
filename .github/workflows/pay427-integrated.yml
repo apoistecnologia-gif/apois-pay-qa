@@ -1,4 +1,4 @@
-name: PAY456 focused real-schema identity adapter
+name: PAY457 operational preparation policy and wire
 on:
   push:
     branches: ['qa/pay422-integrated-20261213']
@@ -13,15 +13,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - name: Resolve official PostgreSQL 17.6 image before private inputs
-        shell: bash
-        run: |
-          set -euo pipefail
-          docker pull --quiet docker.io/library/postgres@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3 >/dev/null || { echo PAY451_PG17_IMAGE_UNAVAILABLE; exit 1; }
-          image=$(docker image inspect --format '{{index .RepoDigests 0}}' docker.io/library/postgres@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3)
-          [[ "$image" =~ ^(docker.io/library/)?postgres@sha256:[0-9a-f]{64}$ ]] || { echo PAY451_IMAGE_DIGEST_INVALID; exit 1; }
-          printf 'PAY_QA_PG_IMAGE=%s\n' "$image" >> "$GITHUB_ENV"
-          printf 'PAY451_PG17_IMAGE_PIN=%s\n' "$image"
       - name: Read only pinned private inputs
         shell: bash
         env:
@@ -29,7 +20,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          PINS_JSON = "{\"src/monthly-pix-reservation.mjs\":\"0a9bc0bfbecb3e443844febcaef02671e243c84e\",\"src/monthly-pix-contract.mjs\":\"9c59e742b2c269b456bf981ff05c8167e89cd454\",\"src/monthly-plan-catalog.mjs\":\"486fe25949f889fca86ba17165ed4b98cf34b794\",\"docs/review/pay456-corridas-own-eligible-driver.sql\":\"77f6ec045802364c4e725534284178dfe829213b\",\"lab/pay456-corridas-identity-test.sql\":\"d095b93df839de3a6dbfbe019ad005a8d90a4f90\",\"test/pay456-corridas-identity.test.mjs\":\"dae9acf0f65551011a516a7e30c873cfef58a0a5\"}"
+          PINS_JSON = "{\"src/security.mjs\":\"f8631da13fa2bf2e272b61a1efb468f32d85ad47\",\"src/split.mjs\":\"b786c209c589ede3c816613f1cd7ec5b46ea4ba1\",\"src/private-proof-orders-capture.mjs\":\"60ddb0e97edd2ef19bf07cf7e8680d2c19effae2\",\"src/private-proof-issuance-custody.mjs\":\"3d3f229072deb343692b6b18bebd2179b94cd709\",\"src/private-proof-executor-supervisor.mjs\":\"10da78b6c1680fbd5866275851fb6427066f5dac\",\"src/private-proof-executor-host-admission.mjs\":\"9a3c8692f6733fb20985bf7196c264e14c971478\",\"src/private-proof-native-orders-read.mjs\":\"169287e51fcdbd99f91710f59cdb36a837cb4be6\",\"src/private-proof-executor-process-check.mjs\":\"8578de4cd0543a375df744eff1f81a140643f7b2\",\"src/private-proof-lookup-custody.mjs\":\"419b98a2cb1bb8c115c2c14535fcacb934f984a7\",\"src/private-proof-administrative-coordinator.mjs\":\"a4adf73ec43a0bf2ce07e7bc186b145ea16f3bca\",\"src/private-proof-custody-admission.mjs\":\"5118297817bb1b0c6c27e608bc3da25b184f24f0\",\"src/private-proof-executor-boundary.mjs\":\"cbbff23c430001cd81ab81ef691ba477cc56deeb\",\"src/private-proof-evidence-attestation.mjs\":\"22d832be263b8f46cf9d3234c2ca94a2b0e8747c\",\"src/private-proof-issuance-host-policy.mjs\":\"9c338de2c813850edb685b77d6fdc0feaced6070\",\"src/private-proof-release-report-preview.mjs\":\"8abf6b74c5d20481c33a9a1aa1c2ac7355ef623d\",\"src/private-proof-reconciliation-preview.mjs\":\"66034f0352bcee9f56a23ee356e8c6685ba62441\",\"src/private-proof-empty-snapshot.mjs\":\"0fe3d8293bd776c1737020d959d77a8d327138c3\",\"src/private-proof-executor-worker.mjs\":\"331975ddba6b0448e3c969461d72cfcdac1105df\",\"src/monthly-operational-host.mjs\":\"8dfa2227c191eaa07d87d4d74885aac5d07318b7\",\"scripts/pay457-prepare-monthly-key.sh\":\"e1314de2f3ecfb62f837198b73da5a6b538174a1\",\"test/pay457-monthly-operational-host.test.mjs\":\"50407c46397c9fbfd257801a510a29a15c812f0d\"}"
           import base64, hashlib, json, os, pathlib, tempfile, urllib.request
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -77,59 +68,22 @@ jobs:
           "$NODE_BIN" --no-warnings -e 'require("node:sqlite"); if (+process.versions.node.split(".")[0] < 22) process.exit(1)'
           echo "PAY_QA_NODE=$NODE_BIN" >> "$GITHUB_ENV"
           echo PAY451_NODE_READY
-      - name: Execute only own-session identity candidate in disposable PG17
+      - name: Check preparation script and focused host policy offline
         shell: bash
         run: |
           set -euo pipefail
           umask 077
           cd "$PAY_QA_WORK"
-          name="apois-pay451-contract-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          docker run -d --rm --name "$name" --pull never --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user postgres --tmpfs /tmp:rw,nosuid,nodev,size=256m,mode=1777 -e PGHOST=/tmp/pay456/socket -e PGPORT=55440 -e PGUSER=qa --entrypoint /bin/sleep "$PAY_QA_PG_IMAGE" infinity >/dev/null
-          if ! tar -cf - docs/review/pay456-corridas-own-eligible-driver.sql lab/pay456-corridas-identity-test.sql |
-            docker exec -i "$name" /bin/bash -eu -o pipefail -c '
-              umask 077
-              D=/tmp/pay456
-              mkdir -m 700 "$D"
-              tar --no-same-owner -xf - -C "$D"
-              mkdir "$D/socket"
-              initdb -D "$D/data" --auth=trust --no-locale -U qa >"$D/init.log" 2>&1
-              pg_ctl -D "$D/data" -l "$D/pg.log" -o "-c listen_addresses= -k $D/socket -p 55440" -w start >"$D/start.log" 2>&1
-              createdb apois_pay456_hml
-              psql -X -v ON_ERROR_STOP=1 -d apois_pay456_hml -v VERBOSITY=sqlstate -f "$D/lab/pay456-corridas-identity-test.sql" >"$D/test.log" 2>&1
-              grep -qx PAY456_OWN_SESSION_KYC_SQL_OK "$D/test.log"
-              postgres --version
-            ' >"$PAY_QA_WORK/process.log" 2>&1; then
-            echo PAY456_SQL_FAILED
-            docker exec "$name" /bin/bash -c 'grep -E "^psql:.*:[0-9]+: ERROR: +[A-Z0-9]{5}$" /tmp/pay456/test.log || true'
-            exit 1
-          fi
-          grep -E '^postgres \(PostgreSQL\) 17\.6' "$PAY_QA_WORK/process.log"
-          echo PAY456_OWN_SESSION_KYC_SQL_OK
-      - name: Focused request-scoped Auth adapter
-        shell: bash
-        run: |
-          set -euo pipefail
-          umask 077
-          cd "$PAY_QA_WORK"
-          if ! sudo -n unshare --net -- /usr/bin/setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- /usr/bin/env -i PATH="$(dirname "$PAY_QA_NODE"):/usr/bin:/bin" HOME="$PAY_QA_WORK" "$PAY_QA_NODE" --no-warnings --test --test-reporter=tap test/pay456-corridas-identity.test.mjs >"$PAY_QA_WORK/tap.log" 2>&1; then
-            echo PAY456_ADAPTER_TEST_FAILED
-            grep -E '^# (tests|pass|fail) [0-9]+$' "$PAY_QA_WORK/tap.log" || true
+          bash -n scripts/pay457-prepare-monthly-key.sh
+          sed -n "/^import {constants as C/,"'$'"/p" scripts/pay457-prepare-monthly-key.sh | sed '/^JS$/d' | "$PAY_QA_NODE" --input-type=module --check
+          if ! sudo -n unshare --net -- /usr/bin/setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- /usr/bin/env -i PATH="$(dirname "$PAY_QA_NODE"):/usr/bin:/bin" HOME="$PAY_QA_WORK" "$PAY_QA_NODE" --no-warnings --test --test-reporter=tap test/pay457-monthly-operational-host.test.mjs >"$PAY_QA_WORK/tap.log" 2>&1; then
+            echo PAY457_TEST_FAILED
+            grep -E '^# (tests|pass|fail) [0-9]+$|ERR_MODULE_NOT_FOUND' "$PAY_QA_WORK/tap.log" || true
             exit 1
           fi
           grep -qx '# pass 2' "$PAY_QA_WORK/tap.log"
           grep -qx '# fail 0' "$PAY_QA_WORK/tap.log"
-          echo PAY456_IDENTITY_ADAPTER_OK=2
-      - name: Remove isolated contract container
-        if: always()
-        shell: bash
-        run: |
-          set -euo pipefail
-          name="apois-pay451-contract-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          if docker container inspect "$name" >/dev/null 2>&1; then
-            docker rm -f "$name" >/dev/null
-          fi
-          if docker container inspect "$name" >/dev/null 2>&1; then exit 1; fi
-          echo PAY451_CONTRACT_CONTAINER_REMOVED
+          echo PAY457_PREPARATION_POLICY_AND_WIRE_OK=2
       - name: Remove private staging
         if: always()
         shell: bash

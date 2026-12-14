@@ -1,11 +1,11 @@
-name: PAY435 PostgreSQL membership review QA
+name: PAY436 PostgreSQL 17 ACL review QA
 on:
   push:
     branches: ['qa/pay422-integrated-20261213']
     paths: ['.github/workflows/pay427-integrated.yml']
 permissions: {}
 concurrency:
-  group: apois-pay435-integrated
+  group: apois-pay436-integrated
   cancel-in-progress: false
 jobs:
   proof:
@@ -13,6 +13,21 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
+      - name: Prepare PostgreSQL 17 on disposable runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! -x /usr/lib/postgresql/17/bin/initdb ]]; then
+            candidate=$(apt-cache policy postgresql-17 | awk '/Candidate:/ {print $2;exit}')
+            if [[ -z "$candidate" || "$candidate" == "(none)" ]]; then
+              sudo apt-get update -qq
+              candidate=$(apt-cache policy postgresql-17 | awk '/Candidate:/ {print $2;exit}')
+            fi
+            [[ -n "$candidate" && "$candidate" != "(none)" ]] || { echo PAY436_PG17_UNAVAILABLE; exit 1; }
+            sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "postgresql-17=$candidate" >"$RUNNER_TEMP/pay436-install.log" 2>&1 || { echo PAY436_PG17_INSTALL_FAILED; exit 1; }
+          fi
+          /usr/lib/postgresql/17/bin/postgres --version
+          echo PAY436_PG17_READY
       - name: Read only pinned private inputs
         shell: bash
         env:
@@ -20,7 +35,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          PINS_JSON = "{\"lab/pay435-membership-acl-review.sql\":\"d76fcf5936e7ac2c3927d728e1b60142bd656eea\",\"lab/pay435-membership-schema-review.sql\":\"8cfe2d5b49972e4954bba6241bd35425fab262a1\",\"lab/pay435-membership-schema-test.sql\":\"4da9b665cb72e9d4132c956ee20281cb864d3200\"}"
+          PINS_JSON = "{\"lab/pay436-membership-acl-review.sql\":\"0739f2debe32a286fe3d33fe18d9b24444412901\",\"lab/pay436-membership-acl-test.sql\":\"d354cb4bc07f4fc28840a5c7afd1cbcb7209626a\"}"
           import base64, hashlib, json, os, pathlib, tempfile, urllib.request
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -30,7 +45,7 @@ jobs:
               if not token:
                   raise ValueError("credential unavailable")
               os.umask(0o077)
-              root = pathlib.Path(tempfile.mkdtemp(prefix="apois-pay435-", dir=os.environ["RUNNER_TEMP"]))
+              root = pathlib.Path(tempfile.mkdtemp(prefix="apois-pay436-", dir=os.environ["RUNNER_TEMP"]))
               with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as f:
                   f.write("PAY_QA_WORK=" + str(root) + "\n")
               pins = json.loads(PINS_JSON)
@@ -52,9 +67,9 @@ jobs:
                   with dest.open("xb") as f:
                       f.write(data)
                   dest.chmod(0o400)
-              print("PAY435_PRIVATE_INPUTS_PINNED_OK=" + str(len(pins)))
+              print("PAY436_PRIVATE_INPUTS_PINNED_OK=" + str(len(pins)))
           except Exception:
-              print("PAY435_PRIVATE_INPUTS_FAILED")
+              print("PAY436_PRIVATE_INPUTS_FAILED")
               raise SystemExit(1) from None
           PY
       - name: Disposable native PostgreSQL test without network
@@ -63,8 +78,8 @@ jobs:
           set -euo pipefail
           umask 077
           shopt -s nullglob
-          bins=(/usr/lib/postgresql/*/bin/initdb)
-          (( ${#bins[@]} > 0 )) || { echo PAY435_POSTGRES_UNAVAILABLE; exit 1; }
+          bins=(/usr/lib/postgresql/17/bin/initdb)
+          [[ -x "${bins[0]:-}" ]] || { echo PAY436_POSTGRES_UNAVAILABLE; exit 1; }
           PG_BIN=$(dirname "$(printf '%s\n' "${bins[@]}" | sort -V | tail -1)")
           cd "$PAY_QA_WORK"
           mkdir -m 700 socket
@@ -74,20 +89,20 @@ jobs:
             trap '"'"'pg_ctl -D "$WORK/pgdata" -m immediate -w stop >/dev/null 2>&1 || true'"'"' EXIT
             pg_ctl -D "$WORK/pgdata" -l "$WORK/pg.log" -o "-c listen_addresses= -k $WORK/socket -p 55435" -w start >"$WORK/start.log" 2>&1
             export PGHOST="$WORK/socket" PGPORT=55435 PGUSER=qa
-            createdb apois_pay435_hml
-            psql -X -v ON_ERROR_STOP=1 -d apois_pay435_hml -f lab/pay435-membership-schema-test.sql >"$WORK/test.log" 2>&1
-            grep -qx PAY435_PG_ACL_AND_CONTRACT_TESTS_OK "$WORK/test.log"
+            createdb apois_pay436_hml
+            psql -X -v ON_ERROR_STOP=1 -d apois_pay436_hml -f lab/pay436-membership-acl-test.sql >"$WORK/test.log" 2>&1
+            grep -qx PAY436_PG17_ACL_OK "$WORK/test.log"
           ' >"$PAY_QA_WORK/process.log" 2>&1; then
-            echo PAY435_NATIVE_TEST_FAILED
+            echo PAY436_NATIVE_TEST_FAILED
             for name in init start test; do
               if [[ -f "$PAY_QA_WORK/$name.log" ]]; then
-                echo "PAY435_STAGE_LOG_PRESENT_$name"
+                echo "PAY436_STAGE_LOG_PRESENT_$name"
                 grep -E -o 'ERROR:|FATAL:|PANIC:|permission denied|syntax error|unexpected source constraints|server privilege missing|HML only|could not start server' "$PAY_QA_WORK/$name.log" | sort -u || true
               fi
             done
             exit 1
           fi
-          echo PAY435_NATIVE_PG_TEST_OK
+          echo PAY436_NATIVE_PG_TEST_OK
           "$PG_BIN/postgres" --version
       - name: Remove private staging
         if: always()
@@ -95,7 +110,7 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -n "${PAY_QA_WORK:-}" ]]; then
-            case "$PAY_QA_WORK" in "$RUNNER_TEMP"/apois-pay435-*) rm -rf -- "$PAY_QA_WORK" ;; *) exit 1 ;; esac
+            case "$PAY_QA_WORK" in "$RUNNER_TEMP"/apois-pay436-*) rm -rf -- "$PAY_QA_WORK" ;; *) exit 1 ;; esac
             test ! -e "$PAY_QA_WORK"
           fi
-          echo PAY435_PRIVATE_STAGING_REMOVED
+          echo PAY436_PRIVATE_STAGING_REMOVED

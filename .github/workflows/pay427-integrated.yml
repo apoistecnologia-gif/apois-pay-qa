@@ -1,4 +1,4 @@
-name: PAY457 operational preparation policy and wire
+name: PAY458 signed monthly operational contract and capture shape
 on:
   push:
     branches: ['qa/pay422-integrated-20261213']
@@ -20,7 +20,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          PINS_JSON = "{\"src/security.mjs\":\"f8631da13fa2bf2e272b61a1efb468f32d85ad47\",\"src/split.mjs\":\"b786c209c589ede3c816613f1cd7ec5b46ea4ba1\",\"src/private-proof-orders-capture.mjs\":\"60ddb0e97edd2ef19bf07cf7e8680d2c19effae2\",\"src/private-proof-issuance-custody.mjs\":\"3d3f229072deb343692b6b18bebd2179b94cd709\",\"src/private-proof-executor-supervisor.mjs\":\"10da78b6c1680fbd5866275851fb6427066f5dac\",\"src/private-proof-executor-host-admission.mjs\":\"9a3c8692f6733fb20985bf7196c264e14c971478\",\"src/private-proof-native-orders-read.mjs\":\"169287e51fcdbd99f91710f59cdb36a837cb4be6\",\"src/private-proof-executor-process-check.mjs\":\"8578de4cd0543a375df744eff1f81a140643f7b2\",\"src/private-proof-lookup-custody.mjs\":\"419b98a2cb1bb8c115c2c14535fcacb934f984a7\",\"src/private-proof-administrative-coordinator.mjs\":\"a4adf73ec43a0bf2ce07e7bc186b145ea16f3bca\",\"src/private-proof-custody-admission.mjs\":\"5118297817bb1b0c6c27e608bc3da25b184f24f0\",\"src/private-proof-executor-boundary.mjs\":\"cbbff23c430001cd81ab81ef691ba477cc56deeb\",\"src/private-proof-evidence-attestation.mjs\":\"22d832be263b8f46cf9d3234c2ca94a2b0e8747c\",\"src/private-proof-issuance-host-policy.mjs\":\"9c338de2c813850edb685b77d6fdc0feaced6070\",\"src/private-proof-release-report-preview.mjs\":\"8abf6b74c5d20481c33a9a1aa1c2ac7355ef623d\",\"src/private-proof-reconciliation-preview.mjs\":\"66034f0352bcee9f56a23ee356e8c6685ba62441\",\"src/private-proof-empty-snapshot.mjs\":\"0fe3d8293bd776c1737020d959d77a8d327138c3\",\"src/private-proof-executor-worker.mjs\":\"331975ddba6b0448e3c969461d72cfcdac1105df\",\"src/monthly-operational-host.mjs\":\"8dfa2227c191eaa07d87d4d74885aac5d07318b7\",\"scripts/pay457-prepare-monthly-key.sh\":\"e1314de2f3ecfb62f837198b73da5a6b538174a1\",\"test/pay457-monthly-operational-host.test.mjs\":\"50407c46397c9fbfd257801a510a29a15c812f0d\"}"
+          PINS_JSON = "{\"src/monthly-notice-channels.mjs\":\"e56bae7fd799e074e8dd970a0f6ee7595d40a28e\",\"src/monthly-notice-identity.mjs\":\"5f7605b492cea11692f901b8b43d1e86b7758cef\",\"src/monthly-pix-contract.mjs\":\"8841a8c1db35b12cfc6a7406de94fe709045748b\",\"src/monthly-pix-reservation.mjs\":\"0a9bc0bfbecb3e443844febcaef02671e243c84e\",\"src/monthly-plan-catalog.mjs\":\"486fe25949f889fca86ba17165ed4b98cf34b794\",\"src/monthly-renewal-clock.mjs\":\"923265fbf5915309b2e2945850513b8386e03122\",\"src/security.mjs\":\"f8631da13fa2bf2e272b61a1efb468f32d85ad47\",\"src/split.mjs\":\"b786c209c589ede3c816613f1cd7ec5b46ea4ba1\",\"src/mercadopago-orders-contract.mjs\":\"1453678404f0fccffbcea952adb88670685e987b\",\"src/mercadopago-reserved-monthly.mjs\":\"1d8d17fbc24ff9350c39b7cf0fe40dde445f18ed\",\"src/private-proof-orders-capture.mjs\":\"b3bf691a38e4336dfc46b6746a76f5a96ee7dc94\",\"src/private-proof-issuance-custody.mjs\":\"3d3f229072deb343692b6b18bebd2179b94cd709\",\"src/private-proof-executor-supervisor.mjs\":\"10da78b6c1680fbd5866275851fb6427066f5dac\",\"src/private-proof-executor-host-admission.mjs\":\"9a3c8692f6733fb20985bf7196c264e14c971478\",\"src/private-proof-native-orders-read.mjs\":\"e7f2bc5f37bfa0e362ff29a11c60dde69f909f26\",\"src/private-proof-executor-process-check.mjs\":\"8578de4cd0543a375df744eff1f81a140643f7b2\",\"src/private-proof-lookup-custody.mjs\":\"419b98a2cb1bb8c115c2c14535fcacb934f984a7\",\"src/private-proof-administrative-coordinator.mjs\":\"a4adf73ec43a0bf2ce07e7bc186b145ea16f3bca\",\"src/private-proof-custody-admission.mjs\":\"5118297817bb1b0c6c27e608bc3da25b184f24f0\",\"src/private-proof-executor-boundary.mjs\":\"cbbff23c430001cd81ab81ef691ba477cc56deeb\",\"src/private-proof-evidence-attestation.mjs\":\"22d832be263b8f46cf9d3234c2ca94a2b0e8747c\",\"src/private-proof-issuance-host-policy.mjs\":\"9c338de2c813850edb685b77d6fdc0feaced6070\",\"src/private-proof-release-report-preview.mjs\":\"8abf6b74c5d20481c33a9a1aa1c2ac7355ef623d\",\"src/private-proof-reconciliation-preview.mjs\":\"66034f0352bcee9f56a23ee356e8c6685ba62441\",\"src/private-proof-empty-snapshot.mjs\":\"0fe3d8293bd776c1737020d959d77a8d327138c3\",\"src/monthly-native-admission.mjs\":\"be1071adf86023b860914d4e79506f57a37d8077\",\"src/monthly-native-pg.mjs\":\"69d1744dc05024fdaff2d8dc66e5ebeb01c37307\",\"src/private-proof-executor-worker.mjs\":\"331975ddba6b0448e3c969461d72cfcdac1105df\",\"src/monthly-operational-host.mjs\":\"8dfa2227c191eaa07d87d4d74885aac5d07318b7\",\"test/pay458-monthly-operational-admission.test.mjs\":\"7a30a77365f91c494ce0e1cb888f1a4460257691\"}"
           import base64, hashlib, json, os, pathlib, tempfile, urllib.request
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -68,22 +68,20 @@ jobs:
           "$NODE_BIN" --no-warnings -e 'require("node:sqlite"); if (+process.versions.node.split(".")[0] < 22) process.exit(1)'
           echo "PAY_QA_NODE=$NODE_BIN" >> "$GITHUB_ENV"
           echo PAY451_NODE_READY
-      - name: Check preparation script and focused host policy offline
+      - name: Check signed operational contract and capture offline
         shell: bash
         run: |
           set -euo pipefail
           umask 077
           cd "$PAY_QA_WORK"
-          bash -n scripts/pay457-prepare-monthly-key.sh
-          awk '/^import [{]constants as C/{inside=1} /^JS$/{inside=0} inside' scripts/pay457-prepare-monthly-key.sh | "$PAY_QA_NODE" --input-type=module --check
-          if ! sudo -n unshare --net -- /usr/bin/setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- /usr/bin/env -i PATH="$(dirname "$PAY_QA_NODE"):/usr/bin:/bin" HOME="$PAY_QA_WORK" "$PAY_QA_NODE" --no-warnings --test --test-reporter=tap test/pay457-monthly-operational-host.test.mjs >"$PAY_QA_WORK/tap.log" 2>&1; then
-            echo PAY457_TEST_FAILED
+          if ! sudo -n unshare --net -- /usr/bin/setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- /usr/bin/env -i PATH="$(dirname "$PAY_QA_NODE"):/usr/bin:/bin" HOME="$PAY_QA_WORK" "$PAY_QA_NODE" --no-warnings --test --test-reporter=tap test/pay458-monthly-operational-admission.test.mjs >"$PAY_QA_WORK/tap.log" 2>&1; then
+            echo PAY458_TEST_FAILED
             grep -E '^# (tests|pass|fail) [0-9]+$|ERR_MODULE_NOT_FOUND' "$PAY_QA_WORK/tap.log" || true
             exit 1
           fi
           grep -qx '# pass 2' "$PAY_QA_WORK/tap.log"
           grep -qx '# fail 0' "$PAY_QA_WORK/tap.log"
-          echo PAY457_PREPARATION_POLICY_AND_WIRE_OK=2
+          echo PAY458_SIGNED_CONTRACT_AND_CAPTURE_OK=2
       - name: Remove private staging
         if: always()
         shell: bash

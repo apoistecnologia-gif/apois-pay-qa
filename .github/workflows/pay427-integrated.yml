@@ -72,7 +72,7 @@ jobs:
             cd "$WORK"
             initdb -D "$WORK/pgdata" --auth=trust --no-locale -U qa >"$WORK/init.log" 2>&1
             trap '"'"'pg_ctl -D "$WORK/pgdata" -m immediate -w stop >/dev/null 2>&1 || true'"'"' EXIT
-            pg_ctl -D "$WORK/pgdata" -l "$WORK/pg.log" -o "-h \'\' -k $WORK/socket -p 55435" -w start >"$WORK/start.log" 2>&1
+            pg_ctl -D "$WORK/pgdata" -l "$WORK/pg.log" -o "-c listen_addresses= -k $WORK/socket -p 55435" -w start >"$WORK/start.log" 2>&1
             export PGHOST="$WORK/socket" PGPORT=55435 PGUSER=qa
             createdb apois_pay435_hml
             psql -X -v ON_ERROR_STOP=1 -d apois_pay435_hml -f lab/pay435-membership-schema-test.sql >"$WORK/test.log" 2>&1

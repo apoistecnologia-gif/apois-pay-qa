@@ -1,11 +1,11 @@
-name: PAY429 stored evidence QA
+name: PAY430 passenger readiness QA
 on:
   push:
     branches: ['qa/pay422-integrated-20261213']
     paths: ['.github/workflows/pay427-integrated.yml']
 permissions: {}
 concurrency:
-  group: apois-pay429-integrated
+  group: apois-pay430-integrated
   cancel-in-progress: false
 jobs:
   proof:
@@ -20,7 +20,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          PINS_JSON = "{\"lab/monthly-evidence-specimen-journal.mjs\":\"1503c11a1f0ba61a155a711cf54056fb67e3ef23\",\"lab/monthly-evidence-specimen.mjs\":\"822244cc81c11b9e1468e03e61e22a0c6fbb0744\",\"src/adjustments.mjs\":\"0b90d80fae92cee62c4278c021ce33387890a347\",\"src/audit-context.mjs\":\"adcea5dd789a13d5e2e27bcb3a6d837216b927d4\",\"src/c6/catalog.mjs\":\"7732ac174d79c5bdffb1360d7e09d5fafa3434aa\",\"src/c6/finance.mjs\":\"ded406c0f68b6c34da67cfefcd86695a15c53bb5\",\"src/c6/journal.mjs\":\"c1723554e17333c5a7544709c9c01962092873e1\",\"src/evidence.mjs\":\"b7f0c8513380fa8eff41c8235089019ff577d187\",\"src/financial.mjs\":\"5d0735fbe7300de59c7d85d9dd2afcb230c00622\",\"src/ledger.mjs\":\"db9065748d0e41d78f443cd7024463d6b88b23b7\",\"src/mercadopago-lookup-journal.mjs\":\"424f3d34c4c2de2e06880a4cbace040534598a53\",\"src/mercadopago-orders-contract.mjs\":\"1453678404f0fccffbcea952adb88670685e987b\",\"src/mercadopago-orders-webhook.mjs\":\"87fc9ca7cc7d46005ae68e43de957026357a4dda\",\"src/mercadopago-webhook-inbox.mjs\":\"8339c3532d68eff98dc6998c4cc964a859c289c6\",\"src/monitoring.mjs\":\"1dc2a9540ababf31791f8829f95e74c79cfa5215\",\"src/monthly-pix-contract.mjs\":\"9c59e742b2c269b456bf981ff05c8167e89cd454\",\"src/monthly-pix-reservation.mjs\":\"a0e1a2923c20786ccfbdf4f9b1864959eeec7e30\",\"src/monthly-plan-catalog.mjs\":\"486fe25949f889fca86ba17165ed4b98cf34b794\",\"src/recipient-finance.mjs\":\"d858c7912bf825dfca446eca716cc00dcb32df57\",\"src/reconciliation.mjs\":\"224e4567292d2a176c1608dac096011901927c3e\",\"src/reports.mjs\":\"f12f5e55da4c211d67de3c175d711e5fa578358f\",\"src/review-center.mjs\":\"272c18da2bab9f36cc98db0bc8f3f8317a2fcfc0\",\"src/security.mjs\":\"f8631da13fa2bf2e272b61a1efb468f32d85ad47\",\"src/split.mjs\":\"b786c209c589ede3c816613f1cd7ec5b46ea4ba1\",\"src/store.mjs\":\"a8834f5c437f14870bac0cf2ce34c5078fd0b5a1\",\"src/tariff-catalog.mjs\":\"6695b39daddb2b9104aaeff14d3541aece5d5d5d\",\"src/tariffs.mjs\":\"5109258a57b68928000daad0371b5813cd10e516\",\"test/monthly-evidence-specimen.test.mjs\":\"c2e802b4ca06a7de237d535b5b3863fe041c8fea\",\"src/monthly-renewal-clock.mjs\":\"923265fbf5915309b2e2945850513b8386e03122\",\"test/monthly-pix-reservation.test.mjs\":\"d21dbad5d5c04a1ce5c89424bef3bc13c014d13f\",\"test/monthly-renewal-clock.test.mjs\":\"84859aeb57b64436bbfd0cf6864018a8625d3231\"}"
+          PINS_JSON = "{\"test/ride-direct-pix-actor.test.mjs\":\"c91e9cdf6630886aa6479a903cf6e6c993c518e9\",\"lab/ride-direct-pix.mjs\":\"86aef4f218aba1324d4f48578c79280c4df375fc\",\"lab/ride-direct-pix-actor.mjs\":\"f657181f67e064ca932e94c9d47ca3c883c9befa\",\"lab/ride-direct-pix-validation.mjs\":\"229bd520b5d359429cd0e61c7c6a454a03dcae00\",\"lab/ride-pix-cancellation-preview.mjs\":\"36f00155e21cba3164c94b62776558cbea62afb6\",\"lab/ride-pix-exception-review.mjs\":\"4aa87d9887a29521c69157f321aa3210c9c8675b\",\"lab/direct-pix-compensation.mjs\":\"2c6b8ce22ac875c23f43881a710956dad2bca02d\",\"lab/direct-compensation-decisions.mjs\":\"4d1e75049634cf8ba6a8ce32a1e557b36f39ab81\",\"lab/direct-compensation-admin.mjs\":\"a866b8997a847800c8e7add21e41ffd0d367b55e\",\"lab/direct-compensation-audit.mjs\":\"3819da682f332c7a2595cfbda981ee2536ec995a\",\"lab/direct-compensation-policy.mjs\":\"adec365742b6bf1aade5547c3bdf566db946a401\",\"lab/direct-compensation-refund-review.mjs\":\"7d895f4ed7548223d26737e1743489ff87c25961\",\"lab/direct-compensation-protocol.mjs\":\"c289dfee831ea98ed1d651c19f8a19488a97ca4b\"}"
           import base64, hashlib, json, os, pathlib, tempfile, urllib.request
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -30,7 +30,7 @@ jobs:
               if not token:
                   raise ValueError("credential unavailable")
               os.umask(0o077)
-              root = pathlib.Path(tempfile.mkdtemp(prefix="apois-pay429-", dir=os.environ["RUNNER_TEMP"]))
+              root = pathlib.Path(tempfile.mkdtemp(prefix="apois-pay430-", dir=os.environ["RUNNER_TEMP"]))
               with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as f:
                   f.write("PAY_QA_WORK=" + str(root) + "\n")
               pins = json.loads(PINS_JSON)
@@ -52,9 +52,9 @@ jobs:
                   with dest.open("xb") as f:
                       f.write(data)
                   dest.chmod(0o400)
-              print("PAY429_PRIVATE_INPUTS_PINNED_OK=" + str(len(pins)))
+              print("PAY430_PRIVATE_INPUTS_PINNED_OK=" + str(len(pins)))
           except Exception:
-              print("PAY429_PRIVATE_INPUTS_FAILED")
+              print("PAY430_PRIVATE_INPUTS_FAILED")
               raise SystemExit(1) from None
           PY
       - name: Select installed Node 22 or 24
@@ -63,11 +63,11 @@ jobs:
           set -euo pipefail
           shopt -s nullglob
           bins=(/opt/hostedtoolcache/node/22.*/x64/bin/node /opt/hostedtoolcache/node/24.*/x64/bin/node)
-          (( ${#bins[@]} > 0 )) || { echo PAY429_NODE_UNAVAILABLE; exit 1; }
+          (( ${#bins[@]} > 0 )) || { echo PAY430_NODE_UNAVAILABLE; exit 1; }
           NODE_BIN=$(printf '%s\n' "${bins[@]}" | sort -V | tail -1)
           "$NODE_BIN" --no-warnings -e 'require("node:sqlite"); if (+process.versions.node.split(".")[0] < 22) process.exit(1)'
           echo "PAY_QA_NODE=$NODE_BIN" >> "$GITHUB_ENV"
-          echo PAY429_NODE_READY
+          echo PAY430_NODE_READY
       - name: Native tests with strict TAP counts without network
         shell: bash
         run: |
@@ -78,29 +78,28 @@ jobs:
           test_suite() {
             local label="$1" count="$2"; shift 2
             if ! sudo unshare --net --setgid "$(id -g)" --setuid "$(id -u)" env -i PATH="$(dirname "$PAY_QA_NODE"):/usr/bin:/bin" HOME="$PAY_QA_WORK" TMPDIR="$PAY_QA_WORK/scratch" "$PAY_QA_NODE" --test --test-reporter=tap "$@" >"$label.log" 2>&1; then
-              echo "PAY429_TEST_PROCESS_FAILED_$label"
+              echo "PAY430_TEST_PROCESS_FAILED_$label"
               grep -E '^# (tests|pass|fail|cancelled|skipped|todo) [0-9]+$' "$label.log" || true
               exit 1
             fi
             for metric in "tests $count" "pass $count" "fail 0" "cancelled 0" "skipped 0" "todo 0"; do
               if ! grep -qx "# $metric" "$label.log"; then
-                echo "PAY429_TAP_COUNT_MISMATCH_$label"
+                echo "PAY430_TAP_COUNT_MISMATCH_$label"
                 grep -E '^# (tests|pass|fail|cancelled|skipped|todo) [0-9]+$' "$label.log" || true
                 exit 1
               fi
             done
-            echo "PAY429_TAP_""$label""_VERIFIED=$count"
+            echo "PAY430_TAP_""$label""_VERIFIED=$count"
           }
-          test_suite SPECIMEN 4 test/monthly-evidence-specimen.test.mjs
-          test_suite PAY428_RECHECK 6 test/monthly-pix-reservation.test.mjs test/monthly-renewal-clock.test.mjs
-          echo PAY429_NEW_STORED_BINDING_TESTS=2
+          test_suite PASSENGER_ACTOR 5 test/ride-direct-pix-actor.test.mjs
+          echo PAY430_NEW_PASSENGER_LIFECYCLE_TESTS=1
       - name: Remove private staging
         if: always()
         shell: bash
         run: |
           set -euo pipefail
           if [[ -n "${PAY_QA_WORK:-}" ]]; then
-            case "$PAY_QA_WORK" in "$RUNNER_TEMP"/apois-pay429-*) rm -rf -- "$PAY_QA_WORK" ;; *) exit 1 ;; esac
+            case "$PAY_QA_WORK" in "$RUNNER_TEMP"/apois-pay430-*) rm -rf -- "$PAY_QA_WORK" ;; *) exit 1 ;; esac
             test ! -e "$PAY_QA_WORK"
           fi
-          echo PAY429_PRIVATE_STAGING_REMOVED
+          echo PAY430_PRIVATE_STAGING_REMOVED

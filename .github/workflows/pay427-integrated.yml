@@ -1,11 +1,11 @@
-name: PAY430 passenger readiness QA
+name: PAY431 monthly proof separation QA
 on:
   push:
     branches: ['qa/pay422-integrated-20261213']
     paths: ['.github/workflows/pay427-integrated.yml']
 permissions: {}
 concurrency:
-  group: apois-pay430-integrated
+  group: apois-pay431-integrated
   cancel-in-progress: false
 jobs:
   proof:
@@ -20,7 +20,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          PINS_JSON = "{\"test/ride-direct-pix-actor.test.mjs\":\"c91e9cdf6630886aa6479a903cf6e6c993c518e9\",\"lab/ride-direct-pix.mjs\":\"86aef4f218aba1324d4f48578c79280c4df375fc\",\"lab/ride-direct-pix-actor.mjs\":\"f657181f67e064ca932e94c9d47ca3c883c9befa\",\"lab/ride-direct-pix-validation.mjs\":\"229bd520b5d359429cd0e61c7c6a454a03dcae00\",\"lab/ride-pix-cancellation-preview.mjs\":\"36f00155e21cba3164c94b62776558cbea62afb6\",\"lab/ride-pix-exception-review.mjs\":\"4aa87d9887a29521c69157f321aa3210c9c8675b\",\"lab/direct-pix-compensation.mjs\":\"2c6b8ce22ac875c23f43881a710956dad2bca02d\",\"lab/direct-compensation-decisions.mjs\":\"4d1e75049634cf8ba6a8ce32a1e557b36f39ab81\",\"lab/direct-compensation-admin.mjs\":\"a866b8997a847800c8e7add21e41ffd0d367b55e\",\"lab/direct-compensation-audit.mjs\":\"3819da682f332c7a2595cfbda981ee2536ec995a\",\"lab/direct-compensation-policy.mjs\":\"adec365742b6bf1aade5547c3bdf566db946a401\",\"lab/direct-compensation-refund-review.mjs\":\"7d895f4ed7548223d26737e1743489ff87c25961\",\"lab/direct-compensation-protocol.mjs\":\"c289dfee831ea98ed1d651c19f8a19488a97ca4b\"}"
+          PINS_JSON = "{\"test/monthly-pix-contract.test.mjs\":\"77a7dabc40f7538bddf0e29b1e53458500501929\",\"src/monthly-pix-contract.mjs\":\"9c59e742b2c269b456bf981ff05c8167e89cd454\",\"src/monthly-plan-catalog.mjs\":\"486fe25949f889fca86ba17165ed4b98cf34b794\",\"src/provider-readiness.mjs\":\"f81667e8e5a51f0fda2c007c5952d5f6791b780e\"}"
           import base64, hashlib, json, os, pathlib, tempfile, urllib.request
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -30,7 +30,7 @@ jobs:
               if not token:
                   raise ValueError("credential unavailable")
               os.umask(0o077)
-              root = pathlib.Path(tempfile.mkdtemp(prefix="apois-pay430-", dir=os.environ["RUNNER_TEMP"]))
+              root = pathlib.Path(tempfile.mkdtemp(prefix="apois-pay431-", dir=os.environ["RUNNER_TEMP"]))
               with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as f:
                   f.write("PAY_QA_WORK=" + str(root) + "\n")
               pins = json.loads(PINS_JSON)
@@ -52,9 +52,9 @@ jobs:
                   with dest.open("xb") as f:
                       f.write(data)
                   dest.chmod(0o400)
-              print("PAY430_PRIVATE_INPUTS_PINNED_OK=" + str(len(pins)))
+              print("PAY431_PRIVATE_INPUTS_PINNED_OK=" + str(len(pins)))
           except Exception:
-              print("PAY430_PRIVATE_INPUTS_FAILED")
+              print("PAY431_PRIVATE_INPUTS_FAILED")
               raise SystemExit(1) from None
           PY
       - name: Select installed Node 22 or 24
@@ -63,11 +63,11 @@ jobs:
           set -euo pipefail
           shopt -s nullglob
           bins=(/opt/hostedtoolcache/node/22.*/x64/bin/node /opt/hostedtoolcache/node/24.*/x64/bin/node)
-          (( ${#bins[@]} > 0 )) || { echo PAY430_NODE_UNAVAILABLE; exit 1; }
+          (( ${#bins[@]} > 0 )) || { echo PAY431_NODE_UNAVAILABLE; exit 1; }
           NODE_BIN=$(printf '%s\n' "${bins[@]}" | sort -V | tail -1)
           "$NODE_BIN" --no-warnings -e 'require("node:sqlite"); if (+process.versions.node.split(".")[0] < 22) process.exit(1)'
           echo "PAY_QA_NODE=$NODE_BIN" >> "$GITHUB_ENV"
-          echo PAY430_NODE_READY
+          echo PAY431_NODE_READY
       - name: Native tests with strict TAP counts without network
         shell: bash
         run: |
@@ -78,28 +78,28 @@ jobs:
           test_suite() {
             local label="$1" count="$2"; shift 2
             if ! sudo unshare --net --setgid "$(id -g)" --setuid "$(id -u)" env -i PATH="$(dirname "$PAY_QA_NODE"):/usr/bin:/bin" HOME="$PAY_QA_WORK" TMPDIR="$PAY_QA_WORK/scratch" "$PAY_QA_NODE" --test --test-reporter=tap "$@" >"$label.log" 2>&1; then
-              echo "PAY430_TEST_PROCESS_FAILED_$label"
+              echo "PAY431_TEST_PROCESS_FAILED_$label"
               grep -E '^# (tests|pass|fail|cancelled|skipped|todo) [0-9]+$' "$label.log" || true
               exit 1
             fi
             for metric in "tests $count" "pass $count" "fail 0" "cancelled 0" "skipped 0" "todo 0"; do
               if ! grep -qx "# $metric" "$label.log"; then
-                echo "PAY430_TAP_COUNT_MISMATCH_$label"
+                echo "PAY431_TAP_COUNT_MISMATCH_$label"
                 grep -E '^# (tests|pass|fail|cancelled|skipped|todo) [0-9]+$' "$label.log" || true
                 exit 1
               fi
             done
-            echo "PAY430_TAP_""$label""_VERIFIED=$count"
+            echo "PAY431_TAP_""$label""_VERIFIED=$count"
           }
-          test_suite PASSENGER_ACTOR 5 test/ride-direct-pix-actor.test.mjs
-          echo PAY430_NEW_PASSENGER_LIFECYCLE_TESTS=1
+          test_suite MONTHLY_CONTRACT 5 test/monthly-pix-contract.test.mjs
+          echo PAY431_PREVIOUSLY_PENDING_PROOF_REGRESSION=1
       - name: Remove private staging
         if: always()
         shell: bash
         run: |
           set -euo pipefail
           if [[ -n "${PAY_QA_WORK:-}" ]]; then
-            case "$PAY_QA_WORK" in "$RUNNER_TEMP"/apois-pay430-*) rm -rf -- "$PAY_QA_WORK" ;; *) exit 1 ;; esac
+            case "$PAY_QA_WORK" in "$RUNNER_TEMP"/apois-pay431-*) rm -rf -- "$PAY_QA_WORK" ;; *) exit 1 ;; esac
             test ! -e "$PAY_QA_WORK"
           fi
-          echo PAY430_PRIVATE_STAGING_REMOVED
+          echo PAY431_PRIVATE_STAGING_REMOVED

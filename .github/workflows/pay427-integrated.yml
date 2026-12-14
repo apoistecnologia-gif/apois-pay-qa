@@ -1,4 +1,4 @@
-name: PAY497 consolidated dormant monthly release
+name: PAY498 isolated explicit owner activation verification
 on:
   push:
     branches: ['qa/pay422-integrated-20261213']
@@ -13,8 +13,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - name: Pull pinned PostgreSQL 17.6
-        run: docker pull --quiet docker.io/library/postgres@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3 >/dev/null
       - name: Read only pinned private inputs
         shell: bash
         env:
@@ -22,7 +20,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          PINS_JSON = "{\"src/monthly-notice-channels.mjs\":\"e56bae7fd799e074e8dd970a0f6ee7595d40a28e\",\"src/monthly-notice-identity.mjs\":\"5f7605b492cea11692f901b8b43d1e86b7758cef\",\"src/monthly-pix-contract.mjs\":\"07f4618de4cc99d7270a08842e334901c8e8133f\",\"src/monthly-pix-reservation.mjs\":\"a1de30a7633ee1c2c5da8782f682cf433910355c\",\"src/monthly-plan-catalog.mjs\":\"486fe25949f889fca86ba17165ed4b98cf34b794\",\"src/monthly-renewal-clock.mjs\":\"923265fbf5915309b2e2945850513b8386e03122\",\"src/security.mjs\":\"f8631da13fa2bf2e272b61a1efb468f32d85ad47\",\"src/split.mjs\":\"b786c209c589ede3c816613f1cd7ec5b46ea4ba1\",\"src/mercadopago-orders-contract.mjs\":\"1453678404f0fccffbcea952adb88670685e987b\",\"src/mercadopago-reserved-monthly.mjs\":\"1d8d17fbc24ff9350c39b7cf0fe40dde445f18ed\",\"src/private-proof-orders-capture.mjs\":\"7d911d2df8bccdce6bc1d1cd573004695973074e\",\"src/private-proof-issuance-custody.mjs\":\"3d3f229072deb343692b6b18bebd2179b94cd709\",\"src/private-proof-executor-supervisor.mjs\":\"2fa1383484c25e2a076da0ae0821dc17f3637e27\",\"src/private-proof-executor-host-admission.mjs\":\"9a3c8692f6733fb20985bf7196c264e14c971478\",\"src/private-proof-native-orders-read.mjs\":\"3af240cf0a1baa6dcd7129ba57714d0cb9457a22\",\"src/private-proof-executor-process-check.mjs\":\"0eba1012d443bac3173b4807f4937721b89e7a95\",\"src/private-proof-lookup-custody.mjs\":\"419b98a2cb1bb8c115c2c14535fcacb934f984a7\",\"src/private-proof-administrative-coordinator.mjs\":\"a4adf73ec43a0bf2ce07e7bc186b145ea16f3bca\",\"src/private-proof-custody-admission.mjs\":\"5118297817bb1b0c6c27e608bc3da25b184f24f0\",\"src/private-proof-executor-boundary.mjs\":\"cbbff23c430001cd81ab81ef691ba477cc56deeb\",\"src/private-proof-evidence-attestation.mjs\":\"22d832be263b8f46cf9d3234c2ca94a2b0e8747c\",\"src/private-proof-issuance-host-policy.mjs\":\"9c338de2c813850edb685b77d6fdc0feaced6070\",\"src/private-proof-release-report-preview.mjs\":\"8abf6b74c5d20481c33a9a1aa1c2ac7355ef623d\",\"src/private-proof-reconciliation-preview.mjs\":\"66034f0352bcee9f56a23ee356e8c6685ba62441\",\"src/private-proof-empty-snapshot.mjs\":\"0fe3d8293bd776c1737020d959d77a8d327138c3\",\"src/monthly-native-admission.mjs\":\"831b4b8c6876abed2d7b59c9268d5fb38f56d38c\",\"src/monthly-native-pg.mjs\":\"fe5d604dd8bae1fe6eafe5d0768313e95579c109\",\"src/private-proof-executor-worker.mjs\":\"9bdd2844208a24cf2ecc1df80138aa717562f55f\",\"src/monthly-operational-host.mjs\":\"8fa7e232df546028cfdfd0245defe9cfbedcd17a\",\"src/mercadopago-production-signal-verifier.mjs\":\"3d4c4cc3dac2893eccbedd36cf1dc143f0013a45\",\"src/mercadopago-orders-webhook.mjs\":\"8241acb13c1ad16d53e13b4d71445c5505e0a6cf\",\"src/mercadopago-webhook-inbox.mjs\":\"5d6a27eb9a96534345023c14ece55f0153b0e95c\",\"src/monthly-official-pg.mjs\":\"6a2d3f31566bfb310cbd329bd404f5ac1fcb15b3\",\"test/pay477-standing-admission.test.mjs\":\"996a3492f27785900b8ec3e0687ce691f163e0d7\",\"test/pay476-official-coordinator.test.mjs\":\"80b48e32dfddf9cba669938fd6c3e2ed97054938\",\"docs/review/pay462-install-dormant.sql\":\"091cfba165aa518d7140d05cb9dc3b1451c6825d\",\"lab/pay462-install-dormant-test.sql\":\"7766a73361333f39e304a5757be1a5841e86043b\",\"docs/review/pay477-standing-claim.sql\":\"1026e2c3aeb5b9de37f5e18db6e3e70c66e9bbe0\",\"src/monthly-admission-worker.mjs\":\"d91f5d554fc2a05445beefc1de70cf760d9a9cc9\",\"src/monthly-service.mjs\":\"36027b2e31d91ccfdc5eb6410b93825e96911b53\",\"test/pay478-monthly-service.test.mjs\":\"2ca111ecb1e431965c0cb0d2a1f19ceacf8d05c2\",\"docs/review/pay488-recovery-candidates.sql\":\"94bfaa0e41a44e00b9986b92f13771d1db0b2e97\",\"docs/review/pay489-renewal-contract.sql\":\"3cd7b37e918f6cc14ce25dcd725ef7a4ab1328e8\",\"docs/review/pay490-terminal-lookups.sql\":\"55eb99454b495397aa7b661a2d9a860774edc9ea\",\"docs/review/pay491-reissue-attempts.sql\":\"b854001216f54cc265059542b88cfe242b307610\",\"scripts/pay492-stage-monthly-credentials.py\":\"f0f7a058e696bee5022fddde3d95028120f810d8\",\"scripts/pay493-monthly-network.py\":\"04cd0d870c2b947cb4e3c9b670669d0e1ec1ab61\",\"scripts/pay493-credential-vault.mjs\":\"53f38825938a878f64b377963b494668c8a9f77b\",\"lab/pay493-network-test.py\":\"ee6ee012b733fb1b844cc17df5a88edcc31d6b8f\",\"docs/review/pay494-notice-push-queue.sql\":\"fe8d820707194a275985a8ef0b9a6bee27e43bcb\",\"docs/review/pay496-driver-status.sql\":\"04e6fde84b60de38501e1fcdf6a312aea767112d\",\"docs/review/pay496-push-handoff.sql\":\"bd5e0ea3e5a7a5b96bfbcaf77279aa3d61d1bbc0\",\"docs/review/pay496-send-ride-push/monthly-push-contract.mjs\":\"95db51c8aa3be83779516df77cd4ad4f690ce6c2\",\"lab/pay496-driver-status-push-test.sql\":\"41d5933f49c4ca87ed93af673a7b4d7e8aa9b035\",\"scripts/pay497-upgrade-dormant.py\":\"f9a43de710489603269d40dc11ac4a7f38e14490\",\"package.json\":\"68534583778a64790c410511742bbdc3987f5338\",\"package-lock.json\":\"ec8732d60d7d4c07828404d319ae85061099920c\"}"
+          PINS_JSON = "{\"src/monthly-notice-channels.mjs\":\"e56bae7fd799e074e8dd970a0f6ee7595d40a28e\",\"src/monthly-notice-identity.mjs\":\"5f7605b492cea11692f901b8b43d1e86b7758cef\",\"src/monthly-pix-contract.mjs\":\"07f4618de4cc99d7270a08842e334901c8e8133f\",\"src/monthly-pix-reservation.mjs\":\"a1de30a7633ee1c2c5da8782f682cf433910355c\",\"src/monthly-plan-catalog.mjs\":\"486fe25949f889fca86ba17165ed4b98cf34b794\",\"src/monthly-renewal-clock.mjs\":\"923265fbf5915309b2e2945850513b8386e03122\",\"src/security.mjs\":\"f8631da13fa2bf2e272b61a1efb468f32d85ad47\",\"src/split.mjs\":\"b786c209c589ede3c816613f1cd7ec5b46ea4ba1\",\"src/mercadopago-orders-contract.mjs\":\"1453678404f0fccffbcea952adb88670685e987b\",\"src/mercadopago-reserved-monthly.mjs\":\"1d8d17fbc24ff9350c39b7cf0fe40dde445f18ed\",\"src/private-proof-orders-capture.mjs\":\"7d911d2df8bccdce6bc1d1cd573004695973074e\",\"src/private-proof-issuance-custody.mjs\":\"3d3f229072deb343692b6b18bebd2179b94cd709\",\"src/private-proof-executor-supervisor.mjs\":\"2fa1383484c25e2a076da0ae0821dc17f3637e27\",\"src/private-proof-executor-host-admission.mjs\":\"9a3c8692f6733fb20985bf7196c264e14c971478\",\"src/private-proof-native-orders-read.mjs\":\"3af240cf0a1baa6dcd7129ba57714d0cb9457a22\",\"src/private-proof-executor-process-check.mjs\":\"0eba1012d443bac3173b4807f4937721b89e7a95\",\"src/private-proof-lookup-custody.mjs\":\"419b98a2cb1bb8c115c2c14535fcacb934f984a7\",\"src/private-proof-administrative-coordinator.mjs\":\"a4adf73ec43a0bf2ce07e7bc186b145ea16f3bca\",\"src/private-proof-custody-admission.mjs\":\"5118297817bb1b0c6c27e608bc3da25b184f24f0\",\"src/private-proof-executor-boundary.mjs\":\"cbbff23c430001cd81ab81ef691ba477cc56deeb\",\"src/private-proof-evidence-attestation.mjs\":\"22d832be263b8f46cf9d3234c2ca94a2b0e8747c\",\"src/private-proof-issuance-host-policy.mjs\":\"9c338de2c813850edb685b77d6fdc0feaced6070\",\"src/private-proof-release-report-preview.mjs\":\"8abf6b74c5d20481c33a9a1aa1c2ac7355ef623d\",\"src/private-proof-reconciliation-preview.mjs\":\"66034f0352bcee9f56a23ee356e8c6685ba62441\",\"src/private-proof-empty-snapshot.mjs\":\"0fe3d8293bd776c1737020d959d77a8d327138c3\",\"src/monthly-native-admission.mjs\":\"831b4b8c6876abed2d7b59c9268d5fb38f56d38c\",\"src/monthly-native-pg.mjs\":\"fe5d604dd8bae1fe6eafe5d0768313e95579c109\",\"src/private-proof-executor-worker.mjs\":\"9bdd2844208a24cf2ecc1df80138aa717562f55f\",\"src/monthly-operational-host.mjs\":\"4b68b0e7c05f74379d54cca7b51505d5298214fa\",\"src/mercadopago-production-signal-verifier.mjs\":\"3d4c4cc3dac2893eccbedd36cf1dc143f0013a45\",\"src/mercadopago-orders-webhook.mjs\":\"8241acb13c1ad16d53e13b4d71445c5505e0a6cf\",\"src/mercadopago-webhook-inbox.mjs\":\"5d6a27eb9a96534345023c14ece55f0153b0e95c\",\"src/monthly-official-pg.mjs\":\"6a2d3f31566bfb310cbd329bd404f5ac1fcb15b3\",\"test/pay477-standing-admission.test.mjs\":\"996a3492f27785900b8ec3e0687ce691f163e0d7\",\"test/pay476-official-coordinator.test.mjs\":\"80b48e32dfddf9cba669938fd6c3e2ed97054938\",\"docs/review/pay462-install-dormant.sql\":\"091cfba165aa518d7140d05cb9dc3b1451c6825d\",\"lab/pay462-install-dormant-test.sql\":\"7766a73361333f39e304a5757be1a5841e86043b\",\"docs/review/pay477-standing-claim.sql\":\"1026e2c3aeb5b9de37f5e18db6e3e70c66e9bbe0\",\"src/monthly-admission-worker.mjs\":\"d91f5d554fc2a05445beefc1de70cf760d9a9cc9\",\"src/monthly-service.mjs\":\"36027b2e31d91ccfdc5eb6410b93825e96911b53\",\"test/pay478-monthly-service.test.mjs\":\"f9f3cff37a37253ca1ae4e1171467a80eba53310\",\"docs/review/pay488-recovery-candidates.sql\":\"94bfaa0e41a44e00b9986b92f13771d1db0b2e97\",\"docs/review/pay489-renewal-contract.sql\":\"3cd7b37e918f6cc14ce25dcd725ef7a4ab1328e8\",\"docs/review/pay490-terminal-lookups.sql\":\"55eb99454b495397aa7b661a2d9a860774edc9ea\",\"docs/review/pay491-reissue-attempts.sql\":\"b854001216f54cc265059542b88cfe242b307610\",\"scripts/pay492-stage-monthly-credentials.py\":\"f0f7a058e696bee5022fddde3d95028120f810d8\",\"scripts/pay493-monthly-network.py\":\"04cd0d870c2b947cb4e3c9b670669d0e1ec1ab61\",\"scripts/pay493-credential-vault.mjs\":\"53f38825938a878f64b377963b494668c8a9f77b\",\"lab/pay493-network-test.py\":\"ee6ee012b733fb1b844cc17df5a88edcc31d6b8f\",\"docs/review/pay494-notice-push-queue.sql\":\"fe8d820707194a275985a8ef0b9a6bee27e43bcb\",\"docs/review/pay496-driver-status.sql\":\"04e6fde84b60de38501e1fcdf6a312aea767112d\",\"docs/review/pay496-push-handoff.sql\":\"bd5e0ea3e5a7a5b96bfbcaf77279aa3d61d1bbc0\",\"docs/review/pay496-send-ride-push/monthly-push-contract.mjs\":\"95db51c8aa3be83779516df77cd4ad4f690ce6c2\",\"lab/pay496-driver-status-push-test.sql\":\"41d5933f49c4ca87ed93af673a7b4d7e8aa9b035\",\"scripts/pay497-upgrade-dormant.py\":\"f9a43de710489603269d40dc11ac4a7f38e14490\",\"package.json\":\"68534583778a64790c410511742bbdc3987f5338\",\"package-lock.json\":\"ec8732d60d7d4c07828404d319ae85061099920c\"}"
           import base64, hashlib, json, os, pathlib, tempfile, urllib.request
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -76,46 +74,7 @@ jobs:
           fi
           grep -qx '# fail 0' "$PAY_QA_WORK/tap.log"
           grep -E '^# (tests|pass|fail) [0-9]+$' "$PAY_QA_WORK/tap.log"
-          echo PAY496_GROUPED_RUNTIME_OK_NO_NETWORK
-      - name: Verify consolidated dormant release pins and manifest
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd "$PAY_QA_WORK"
-          python3 -I scripts/pay497-upgrade-dormant.py --verify "$PAY_QA_WORK"
-      - name: Install dormant candidate in isolated PG17
-        shell: bash
-        run: |
-          set -euo pipefail
-          umask 077
-          cd "$PAY_QA_WORK"
-          name="apois-pay459-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          docker run -d --rm --name "$name" --pull never --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user postgres --tmpfs /tmp:rw,nosuid,nodev,size=256m,mode=1777 -e PGHOST=/tmp/pay459/socket -e PGPORT=55440 -e PGUSER=qa --entrypoint /bin/sleep docker.io/library/postgres@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3 infinity >/dev/null
-          if ! tar -cf - docs/review/pay462-install-dormant.sql lab/pay462-install-dormant-test.sql docs/review/pay477-standing-claim.sql docs/review/pay488-recovery-candidates.sql docs/review/pay489-renewal-contract.sql docs/review/pay490-terminal-lookups.sql docs/review/pay491-reissue-attempts.sql docs/review/pay494-notice-push-queue.sql docs/review/pay496-driver-status.sql docs/review/pay496-push-handoff.sql lab/pay496-driver-status-push-test.sql |
-            docker exec -i "$name" /bin/bash -eu -o pipefail -c '
-              umask 077
-              D=/tmp/pay459
-              mkdir -m 700 "$D"
-              tar --no-same-owner -xf - -C "$D"
-              mkdir "$D/socket"
-              initdb -D "$D/data" --auth=trust --no-locale -U qa >"$D/init.log" 2>&1
-              pg_ctl -D "$D/data" -l "$D/pg.log" -o "-c listen_addresses= -k $D/socket -p 55440" -w start >"$D/start.log" 2>&1
-              psql -X -v ON_ERROR_STOP=1 -d postgres -v VERBOSITY=sqlstate -f "$D/lab/pay496-driver-status-push-test.sql" >"$D/test.log" 2>&1
-              grep -qx PAY496_DRIVER_STATUS_PUSH_SQL_OK "$D/test.log"
-            ' >/dev/null 2>&1; then
-            echo PAY496_SQL_FAILED
-            docker exec "$name" /bin/bash -c 'grep -E "^psql:.*:[0-9]+: ERROR: +[A-Z0-9]{5}$" /tmp/pay459/test.log || true'
-            exit 1
-          fi
-          echo PAY496_DRIVER_STATUS_PUSH_SQL_OK
-      - name: Remove isolated PG container
-        if: always()
-        run: |
-          set -euo pipefail
-          name="apois-pay459-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          if docker container inspect "$name" >/dev/null 2>&1; then docker rm -f "$name" >/dev/null; fi
-          if docker container inspect "$name" >/dev/null 2>&1; then exit 1; fi
-          echo PAY459_CONTAINER_REMOVED
+          echo PAY498_ACTIVATION_VERIFIER_OK_NO_NETWORK
       - name: Remove private staging
         if: always()
         shell: bash

@@ -1,11 +1,11 @@
-name: PAY436 PostgreSQL 17 ACL review QA
+name: PAY440 PostgreSQL 17 commercial terms QA
 on:
   push:
     branches: ['qa/pay422-integrated-20261213']
     paths: ['.github/workflows/pay427-integrated.yml']
 permissions: {}
 concurrency:
-  group: apois-pay436-integrated
+  group: apois-pay440-integrated
   cancel-in-progress: false
 jobs:
   proof:
@@ -17,11 +17,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          docker pull --quiet docker.io/library/postgres:17.6-bookworm >/dev/null || { echo PAY436_PG17_IMAGE_UNAVAILABLE; exit 1; }
-          image=$(docker image inspect --format '{{index .RepoDigests 0}}' docker.io/library/postgres:17.6-bookworm)
-          [[ "$image" =~ ^(docker.io/library/)?postgres@sha256:[0-9a-f]{64}$ ]] || { echo PAY436_IMAGE_DIGEST_INVALID; exit 1; }
+          docker pull --quiet docker.io/library/postgres@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3 >/dev/null || { echo PAY440_PG17_IMAGE_UNAVAILABLE; exit 1; }
+          image=$(docker image inspect --format '{{index .RepoDigests 0}}' docker.io/library/postgres@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3)
+          [[ "$image" =~ ^(docker.io/library/)?postgres@sha256:[0-9a-f]{64}$ ]] || { echo PAY440_IMAGE_DIGEST_INVALID; exit 1; }
           printf 'PAY_QA_PG_IMAGE=%s\n' "$image" >> "$GITHUB_ENV"
-          printf 'PAY436_PG17_IMAGE_PIN=%s\n' "$image"
+          printf 'PAY440_PG17_IMAGE_PIN=%s\n' "$image"
       - name: Read only pinned private inputs
         shell: bash
         env:
@@ -29,7 +29,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          PINS_JSON = "{\"lab/pay436-membership-acl-review.sql\":\"0739f2debe32a286fe3d33fe18d9b24444412901\",\"lab/pay436-membership-acl-test.sql\":\"d354cb4bc07f4fc28840a5c7afd1cbcb7209626a\"}"
+          PINS_JSON = "{\"lab/pay440-membership-schema-review.sql\":\"cf3d5ea98c9911252e3b161b67889ea912c1308f\",\"lab/pay440-membership-schema-test.sql\":\"eb5b87af4a328a0f986e44c76f816ed528bb5fd3\"}"
           import base64, hashlib, json, os, pathlib, tempfile, urllib.request
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -39,7 +39,7 @@ jobs:
               if not token:
                   raise ValueError("credential unavailable")
               os.umask(0o077)
-              root = pathlib.Path(tempfile.mkdtemp(prefix="apois-pay436-", dir=os.environ["RUNNER_TEMP"]))
+              root = pathlib.Path(tempfile.mkdtemp(prefix="apois-pay440-", dir=os.environ["RUNNER_TEMP"]))
               with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as f:
                   f.write("PAY_QA_WORK=" + str(root) + "\n")
               pins = json.loads(PINS_JSON)
@@ -61,9 +61,9 @@ jobs:
                   with dest.open("xb") as f:
                       f.write(data)
                   dest.chmod(0o400)
-              print("PAY436_PRIVATE_INPUTS_PINNED_OK=" + str(len(pins)))
+              print("PAY440_PRIVATE_INPUTS_PINNED_OK=" + str(len(pins)))
           except Exception:
-              print("PAY436_PRIVATE_INPUTS_FAILED")
+              print("PAY440_PRIVATE_INPUTS_FAILED")
               raise SystemExit(1) from None
           PY
       - name: Disposable native PostgreSQL 17.6 test without network
@@ -72,39 +72,39 @@ jobs:
           set -euo pipefail
           umask 077
           cd "$PAY_QA_WORK"
-          if ! tar -C lab -cf - pay436-membership-acl-review.sql pay436-membership-acl-test.sql |
+          if ! tar -C lab -cf - pay440-membership-schema-review.sql pay440-membership-schema-test.sql |
             docker run --rm -i --pull never --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user postgres --tmpfs /tmp:rw,nosuid,nodev,size=256m,mode=1777 --entrypoint /bin/bash "$PAY_QA_PG_IMAGE" -eu -o pipefail -c '
               umask 077
-              D=$(mktemp -d /tmp/pay436.XXXXXX)
+              D=$(mktemp -d /tmp/pay440.XXXXXX)
               tar --no-same-owner -xf - -C "$D"
               mkdir "$D/socket"
               initdb -D "$D/data" --auth=trust --no-locale -U qa >"$D/init.log" 2>&1
               trap '"'"'pg_ctl -D "$D/data" -m immediate -w stop >/dev/null 2>&1 || true'"'"' EXIT
-              pg_ctl -D "$D/data" -l "$D/pg.log" -o "-c listen_addresses= -k $D/socket -p 55436" -w start >"$D/start.log" 2>&1
-              export PGHOST="$D/socket" PGPORT=55436 PGUSER=qa
-              createdb apois_pay436_hml
-              if ! psql -X -v ON_ERROR_STOP=1 -d apois_pay436_hml -f "$D/pay436-membership-acl-test.sql" >"$D/test.log" 2>&1; then
+              pg_ctl -D "$D/data" -l "$D/pg.log" -o "-c listen_addresses= -k $D/socket -p 55440" -w start >"$D/start.log" 2>&1
+              export PGHOST="$D/socket" PGPORT=55440 PGUSER=qa
+              createdb apois_pay440_hml
+              if ! psql -X -v ON_ERROR_STOP=1 -d apois_pay440_hml -f "$D/pay440-membership-schema-test.sql" >"$D/test.log" 2>&1; then
                 grep -E -o "ERROR:|FATAL:|PANIC:|permission denied|syntax error|unexpected ownership or RLS|unexpected client role inheritance|unexpected column grants|unexpected client table privilege|unexpected client column privilege|existing backend privilege missing" "$D/test.log" | sort -u >&2 || true
                 exit 1
               fi
-              grep -qx PAY436_PG17_ACL_OK "$D/test.log"
+              grep -qx PAY440_PG17_COMMERCIAL_GUARDS_OK "$D/test.log"
               postgres --version
-              echo PAY436_PG17_ACL_OK
+              echo PAY440_PG17_COMMERCIAL_GUARDS_OK
             ' >"$PAY_QA_WORK/process.log" 2>&1; then
-            echo PAY436_NATIVE_TEST_FAILED
+            echo PAY440_NATIVE_TEST_FAILED
             grep -E -o 'ERROR:|FATAL:|PANIC:|permission denied|syntax error|unexpected ownership or RLS|unexpected client role inheritance|unexpected column grants|unexpected client table privilege|unexpected client column privilege|existing backend privilege missing' "$PAY_QA_WORK/process.log" | sort -u || true
             exit 1
           fi
-          grep -qx PAY436_PG17_ACL_OK "$PAY_QA_WORK/process.log"
+          grep -qx PAY440_PG17_COMMERCIAL_GUARDS_OK "$PAY_QA_WORK/process.log"
           grep -E '^postgres \(PostgreSQL\) 17\.6' "$PAY_QA_WORK/process.log"
-          echo PAY436_NATIVE_PG_TEST_OK
+          echo PAY440_NATIVE_PG_TEST_OK
       - name: Remove private staging
         if: always()
         shell: bash
         run: |
           set -euo pipefail
           if [[ -n "${PAY_QA_WORK:-}" ]]; then
-            case "$PAY_QA_WORK" in "$RUNNER_TEMP"/apois-pay436-*) rm -rf -- "$PAY_QA_WORK" ;; *) exit 1 ;; esac
+            case "$PAY_QA_WORK" in "$RUNNER_TEMP"/apois-pay440-*) rm -rf -- "$PAY_QA_WORK" ;; *) exit 1 ;; esac
             test ! -e "$PAY_QA_WORK"
           fi
-          echo PAY436_PRIVATE_STAGING_REMOVED
+          echo PAY440_PRIVATE_STAGING_REMOVED

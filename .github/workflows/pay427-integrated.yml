@@ -20,7 +20,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          PINS_JSON = "{\"lab/monthly-evidence-specimen-journal.mjs\":\"1503c11a1f0ba61a155a711cf54056fb67e3ef23\",\"lab/monthly-evidence-specimen.mjs\":\"822244cc81c11b9e1468e03e61e22a0c6fbb0744\",\"src/adjustments.mjs\":\"0b90d80fae92cee62c4278c021ce33387890a347\",\"src/audit-context.mjs\":\"adcea5dd789a13d5e2e27bcb3a6d837216b927d4\",\"src/c6/catalog.mjs\":\"7732ac174d79c5bdffb1360d7e09d5fafa3434aa\",\"src/c6/finance.mjs\":\"ded406c0f68b6c34da67cfefcd86695a15c53bb5\",\"src/c6/journal.mjs\":\"c1723554e17333c5a7544709c9c01962092873e1\",\"src/evidence.mjs\":\"b7f0c8513380fa8eff41c8235089019ff577d187\",\"src/financial.mjs\":\"5d0735fbe7300de59c7d85d9dd2afcb230c00622\",\"src/ledger.mjs\":\"db9065748d0e41d78f443cd7024463d6b88b23b7\",\"src/mercadopago-lookup-journal.mjs\":\"424f3d34c4c2de2e06880a4cbace040534598a53\",\"src/mercadopago-orders-contract.mjs\":\"1453678404f0fccffbcea952adb88670685e987b\",\"src/mercadopago-orders-webhook.mjs\":\"87fc9ca7cc7d46005ae68e43de957026357a4dda\",\"src/mercadopago-webhook-inbox.mjs\":\"8339c3532d68eff98dc6998c4cc964a859c289c6\",\"src/monitoring.mjs\":\"1dc2a9540ababf31791f8829f95e74c79cfa5215\",\"src/monthly-pix-contract.mjs\":\"9c59e742b2c269b456bf981ff05c8167e89cd454\",\"src/monthly-pix-reservation.mjs\":\"a0e1a2923c20786ccfbdf4f9b1864959eeec7e30\",\"src/monthly-plan-catalog.mjs\":\"486fe25949f889fca86ba17165ed4b98cf34b794\",\"src/recipient-finance.mjs\":\"d858c7912bf825dfca446eca716cc00dcb32df57\",\"src/reconciliation.mjs\":\"224e4567292d2a176c1608dac096011901927c3e\",\"src/reports.mjs\":\"f12f5e55da4c211d67de3c175d711e5fa578358f\",\"src/review-center.mjs\":\"272c18da2bab9f36cc98db0bc8f3f8317a2fcfc0\",\"src/security.mjs\":\"f8631da13fa2bf2e272b61a1efb468f32d85ad47\",\"src/split.mjs\":\"b786c209c589ede3c816613f1cd7ec5b46ea4ba1\",\"src/store.mjs\":\"a8834f5c437f14870bac0cf2ce34c5078fd0b5a1\",\"src/tariff-catalog.mjs\":\"6695b39daddb2b9104aaeff14d3541aece5d5d5d\",\"src/tariffs.mjs\":\"5109258a57b68928000daad0371b5813cd10e516\",\"test/monthly-evidence-specimen.test.mjs\":\"c2e802b4ca06a7de237d535b5b3863fe041c8fea\"}"
+          PINS_JSON = "{\"lab/monthly-evidence-specimen-journal.mjs\":\"1503c11a1f0ba61a155a711cf54056fb67e3ef23\",\"lab/monthly-evidence-specimen.mjs\":\"822244cc81c11b9e1468e03e61e22a0c6fbb0744\",\"src/adjustments.mjs\":\"0b90d80fae92cee62c4278c021ce33387890a347\",\"src/audit-context.mjs\":\"adcea5dd789a13d5e2e27bcb3a6d837216b927d4\",\"src/c6/catalog.mjs\":\"7732ac174d79c5bdffb1360d7e09d5fafa3434aa\",\"src/c6/finance.mjs\":\"ded406c0f68b6c34da67cfefcd86695a15c53bb5\",\"src/c6/journal.mjs\":\"c1723554e17333c5a7544709c9c01962092873e1\",\"src/evidence.mjs\":\"b7f0c8513380fa8eff41c8235089019ff577d187\",\"src/financial.mjs\":\"5d0735fbe7300de59c7d85d9dd2afcb230c00622\",\"src/ledger.mjs\":\"db9065748d0e41d78f443cd7024463d6b88b23b7\",\"src/mercadopago-lookup-journal.mjs\":\"424f3d34c4c2de2e06880a4cbace040534598a53\",\"src/mercadopago-orders-contract.mjs\":\"1453678404f0fccffbcea952adb88670685e987b\",\"src/mercadopago-orders-webhook.mjs\":\"87fc9ca7cc7d46005ae68e43de957026357a4dda\",\"src/mercadopago-webhook-inbox.mjs\":\"8339c3532d68eff98dc6998c4cc964a859c289c6\",\"src/monitoring.mjs\":\"1dc2a9540ababf31791f8829f95e74c79cfa5215\",\"src/monthly-pix-contract.mjs\":\"9c59e742b2c269b456bf981ff05c8167e89cd454\",\"src/monthly-pix-reservation.mjs\":\"a0e1a2923c20786ccfbdf4f9b1864959eeec7e30\",\"src/monthly-plan-catalog.mjs\":\"486fe25949f889fca86ba17165ed4b98cf34b794\",\"src/recipient-finance.mjs\":\"d858c7912bf825dfca446eca716cc00dcb32df57\",\"src/reconciliation.mjs\":\"224e4567292d2a176c1608dac096011901927c3e\",\"src/reports.mjs\":\"f12f5e55da4c211d67de3c175d711e5fa578358f\",\"src/review-center.mjs\":\"272c18da2bab9f36cc98db0bc8f3f8317a2fcfc0\",\"src/security.mjs\":\"f8631da13fa2bf2e272b61a1efb468f32d85ad47\",\"src/split.mjs\":\"b786c209c589ede3c816613f1cd7ec5b46ea4ba1\",\"src/store.mjs\":\"a8834f5c437f14870bac0cf2ce34c5078fd0b5a1\",\"src/tariff-catalog.mjs\":\"6695b39daddb2b9104aaeff14d3541aece5d5d5d\",\"src/tariffs.mjs\":\"5109258a57b68928000daad0371b5813cd10e516\",\"test/monthly-evidence-specimen.test.mjs\":\"c2e802b4ca06a7de237d535b5b3863fe041c8fea\",\"src/monthly-renewal-clock.mjs\":\"923265fbf5915309b2e2945850513b8386e03122\",\"test/monthly-pix-reservation.test.mjs\":\"d21dbad5d5c04a1ce5c89424bef3bc13c014d13f\",\"test/monthly-renewal-clock.test.mjs\":\"84859aeb57b64436bbfd0cf6864018a8625d3231\"}"
           import base64, hashlib, json, os, pathlib, tempfile, urllib.request
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -68,22 +68,31 @@ jobs:
           "$NODE_BIN" --no-warnings -e 'require("node:sqlite"); if (+process.versions.node.split(".")[0] < 22) process.exit(1)'
           echo "PAY_QA_NODE=$NODE_BIN" >> "$GITHUB_ENV"
           echo PAY429_NODE_READY
-      - name: Native stored evidence tests without network
+      - name: Native tests with strict TAP counts without network
         shell: bash
         run: |
           set -euo pipefail
           umask 077
           cd "$PAY_QA_WORK"
           mkdir -m 700 scratch
-          if ! sudo unshare --net --setgid "$(id -g)" --setuid "$(id -u)" env -i PATH="$(dirname "$PAY_QA_NODE"):/usr/bin:/bin" HOME="$PAY_QA_WORK" TMPDIR="$PAY_QA_WORK/scratch" "$PAY_QA_NODE" --test test/monthly-evidence-specimen.test.mjs >sqlite.log 2>&1; then
-            echo PAY429_NATIVE_SQLITE_FAILED
-            exit 1
-          fi
-          grep -qx '# tests 4' sqlite.log
-          grep -qx '# pass 4' sqlite.log
-          grep -qx '# fail 0' sqlite.log
-          grep -qx '# skipped 0' sqlite.log
-          echo PAY429_NATIVE_SPECIMEN_TESTS=4
+          test_suite() {
+            local label="$1" count="$2"; shift 2
+            if ! sudo unshare --net --setgid "$(id -g)" --setuid "$(id -u)" env -i PATH="$(dirname "$PAY_QA_NODE"):/usr/bin:/bin" HOME="$PAY_QA_WORK" TMPDIR="$PAY_QA_WORK/scratch" "$PAY_QA_NODE" --test --test-reporter=tap "$@" >"$label.log" 2>&1; then
+              echo "PAY429_TEST_PROCESS_FAILED_$label"
+              grep -E '^# (tests|pass|fail|cancelled|skipped|todo) [0-9]+$' "$label.log" || true
+              exit 1
+            fi
+            for metric in "tests $count" "pass $count" "fail 0" "cancelled 0" "skipped 0" "todo 0"; do
+              if ! grep -qx "# $metric" "$label.log"; then
+                echo "PAY429_TAP_COUNT_MISMATCH_$label"
+                grep -E '^# (tests|pass|fail|cancelled|skipped|todo) [0-9]+$' "$label.log" || true
+                exit 1
+              fi
+            done
+            echo "PAY429_TAP_""$label""_VERIFIED=$count"
+          }
+          test_suite SPECIMEN 4 test/monthly-evidence-specimen.test.mjs
+          test_suite PAY428_RECHECK 6 test/monthly-pix-reservation.test.mjs test/monthly-renewal-clock.test.mjs
           echo PAY429_NEW_STORED_BINDING_TESTS=2
       - name: Remove private staging
         if: always()

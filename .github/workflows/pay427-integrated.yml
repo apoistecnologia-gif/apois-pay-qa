@@ -1,4 +1,4 @@
-name: PAY464 verify dormant VPS package
+name: PAY466 verify exact runtime dependencies and private preparation
 on:
   push:
     branches: ['qa/pay422-integrated-20261213']
@@ -20,7 +20,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          PINS_JSON = "{\"src/monthly-notice-channels.mjs\":\"e56bae7fd799e074e8dd970a0f6ee7595d40a28e\",\"src/monthly-notice-identity.mjs\":\"5f7605b492cea11692f901b8b43d1e86b7758cef\",\"src/monthly-pix-contract.mjs\":\"8841a8c1db35b12cfc6a7406de94fe709045748b\",\"src/monthly-pix-reservation.mjs\":\"0a9bc0bfbecb3e443844febcaef02671e243c84e\",\"src/monthly-plan-catalog.mjs\":\"486fe25949f889fca86ba17165ed4b98cf34b794\",\"src/monthly-renewal-clock.mjs\":\"923265fbf5915309b2e2945850513b8386e03122\",\"src/security.mjs\":\"f8631da13fa2bf2e272b61a1efb468f32d85ad47\",\"src/split.mjs\":\"b786c209c589ede3c816613f1cd7ec5b46ea4ba1\",\"src/mercadopago-orders-contract.mjs\":\"1453678404f0fccffbcea952adb88670685e987b\",\"src/mercadopago-reserved-monthly.mjs\":\"1d8d17fbc24ff9350c39b7cf0fe40dde445f18ed\",\"src/private-proof-orders-capture.mjs\":\"b3bf691a38e4336dfc46b6746a76f5a96ee7dc94\",\"src/private-proof-issuance-custody.mjs\":\"3d3f229072deb343692b6b18bebd2179b94cd709\",\"src/private-proof-executor-supervisor.mjs\":\"8eb4e84aedd2f2bf5e3a1a25ccf4f9b3c745a47c\",\"src/private-proof-executor-host-admission.mjs\":\"9a3c8692f6733fb20985bf7196c264e14c971478\",\"src/private-proof-native-orders-read.mjs\":\"3af240cf0a1baa6dcd7129ba57714d0cb9457a22\",\"src/private-proof-executor-process-check.mjs\":\"baa99d16e6070deace12c18b2e9b27745b4cd006\",\"src/private-proof-lookup-custody.mjs\":\"419b98a2cb1bb8c115c2c14535fcacb934f984a7\",\"src/private-proof-administrative-coordinator.mjs\":\"a4adf73ec43a0bf2ce07e7bc186b145ea16f3bca\",\"src/private-proof-custody-admission.mjs\":\"5118297817bb1b0c6c27e608bc3da25b184f24f0\",\"src/private-proof-executor-boundary.mjs\":\"cbbff23c430001cd81ab81ef691ba477cc56deeb\",\"src/private-proof-evidence-attestation.mjs\":\"22d832be263b8f46cf9d3234c2ca94a2b0e8747c\",\"src/private-proof-issuance-host-policy.mjs\":\"9c338de2c813850edb685b77d6fdc0feaced6070\",\"src/private-proof-release-report-preview.mjs\":\"8abf6b74c5d20481c33a9a1aa1c2ac7355ef623d\",\"src/private-proof-reconciliation-preview.mjs\":\"66034f0352bcee9f56a23ee356e8c6685ba62441\",\"src/private-proof-empty-snapshot.mjs\":\"0fe3d8293bd776c1737020d959d77a8d327138c3\",\"src/monthly-native-admission.mjs\":\"be1071adf86023b860914d4e79506f57a37d8077\",\"src/monthly-native-pg.mjs\":\"e2cb5cf826e7900d6ce2a588bce1a85d98bf6498\",\"src/private-proof-executor-worker.mjs\":\"9bdd2844208a24cf2ecc1df80138aa717562f55f\",\"src/monthly-operational-host.mjs\":\"ac50f23bbd4a97611cc5cdef0fe8379febce03e9\",\"src/mercadopago-production-signal-verifier.mjs\":\"3d4c4cc3dac2893eccbedd36cf1dc143f0013a45\",\"src/mercadopago-orders-webhook.mjs\":\"8241acb13c1ad16d53e13b4d71445c5505e0a6cf\",\"src/mercadopago-webhook-inbox.mjs\":\"5d6a27eb9a96534345023c14ece55f0153b0e95c\",\"src/monthly-official-pg.mjs\":\"6a2d3f31566bfb310cbd329bd404f5ac1fcb15b3\",\"package.json\":\"68534583778a64790c410511742bbdc3987f5338\",\"package-lock.json\":\"ec8732d60d7d4c07828404d319ae85061099920c\",\"scripts/pay464-install-monthly-dormant.mjs\":\"878b42c21166a25e48eb0b5c8091b4dd32ec793a\"}"
+          PINS_JSON = "{\"scripts/pay466-prepare-runtime.py\":\"f01245fa3346bc238eaa057dc29bd74c7f10d946\",\"scripts/pay466-prepare-db-logins.py\":\"8b143de61bac379d01904baea4791e11cc579c9c\",\"package-lock.json\":\"ec8732d60d7d4c07828404d319ae85061099920c\"}"
           import base64, hashlib, json, os, pathlib, tempfile, urllib.request
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -57,35 +57,31 @@ jobs:
               print("PAY451_PRIVATE_INPUTS_FAILED")
               raise SystemExit(1) from None
           PY
-      - name: Verify exact release offline and closed gate
+      - name: Verify locked public archives and import pg offline
         shell: bash
         run: |
           set -euo pipefail
           cd "$PAY_QA_WORK"
+          python3 - <<'PY'
+          import os, pathlib, json, importlib.util, sys
+          sys.dont_write_bytecode=True
+          for file in ("scripts/pay466-prepare-runtime.py","scripts/pay466-prepare-db-logins.py"):
+              compile(pathlib.Path(file).read_bytes(),file,"exec")
+          spec=importlib.util.spec_from_file_location("prep","scripts/pay466-prepare-runtime.py")
+          mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod)
+          nm=pathlib.Path("node_modules").resolve()
+          nm.mkdir(mode=0o700)
+          pkgs=json.loads(pathlib.Path("package-lock.json").read_bytes())["packages"]
+          records=mod.prepare_dependency_tree(nm,os.getgid(),pkgs,owner=os.getuid())
+          assert len(records)==14
+          print("PAY466_EXACT_ARCHIVES_VERIFIED=14")
+          PY
           shopt -s nullglob
           bins=(/opt/hostedtoolcache/node/24.*/x64/bin/node)
-          (( ${#bins[@]} > 0 )) || { echo PAY464_NODE24_UNAVAILABLE; exit 1; }
+          (( ${#bins[@]} > 0 )) || { echo PAY466_NODE24_UNAVAILABLE; exit 1; }
           NODE_BIN=$(printf '%s\n' "${bins[@]}" | sort -V | tail -1)
-          for source in src/*.mjs scripts/pay464-install-monthly-dormant.mjs; do "$NODE_BIN" --check "$source"; done
-          sudo -n unshare --net -- /usr/bin/setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- /usr/bin/env -i PATH="$(dirname "$NODE_BIN"):/usr/bin:/bin" HOME="$PAY_QA_WORK" "$NODE_BIN" scripts/pay464-install-monthly-dormant.mjs --verify-only "$PAY_QA_WORK"
-          sudo -n unshare --net -- /usr/bin/setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- /usr/bin/env -i PATH="$(dirname "$NODE_BIN"):/usr/bin:/bin" HOME="$PAY_QA_WORK" "$NODE_BIN" --input-type=module -e '
-            import assert from "node:assert/strict";
-            import {createHash} from "node:crypto";
-            import {monthlyPgSettings,openOfficialMonthlyPg} from "./src/monthly-official-pg.mjs";
-            import {executeOperationalMonthlyFromPg} from "./src/monthly-native-pg.mjs";
-            import {monthlyOperationalTransportEnabled} from "./src/private-proof-native-orders-read.mjs";
-            const hash=x=>createHash("sha256").update(x).digest("hex");
-            const ca=Buffer.from("-----BEGIN CERTIFICATE-----\n"+"A".repeat(128)+"\n-----END CERTIFICATE-----\n");
-            const p={version:1,projectRef:"tbbzkrfupmqdywnzgnms",host:"db.tbbzkrfupmqdywnzgnms.supabase.co",port:5432,database:"postgres",login:"apois_pay_monthly_writer_login",role:"pay459_writer",deploymentDigest:"a".repeat(64),mode:"direct",caSha256:hash(ca)};
-            const config=x=>{const raw=JSON.stringify(x)+"\n";return monthlyPgSettings(raw,hash(raw),"writer",ca)};
-            assert.equal(config(p).user,"apois_pay_monthly_writer_login");
-            assert.equal(config({...p,mode:"session_pooler",host:"aws-0-example.pooler.supabase.com"}).user,"apois_pay_monthly_writer_login.tbbzkrfupmqdywnzgnms");
-            for(const patch of [{projectRef:"wrong"},{host:"db.example.com"},{login:"postgres"},{role:"service_role"},{port:6543},{caSha256:"0".repeat(64)}]) assert.throws(()=>config({...p,...patch}));
-            assert.equal(monthlyOperationalTransportEnabled(),false);
-            assert.equal((await executeOperationalMonthlyFromPg()).assessment,"monthly_operational_execution_disabled");
-            await assert.rejects(()=>openOfficialMonthlyPg("writer"));
-            console.log("PAY464_FIXED_PROJECT_AND_CLOSED_GATE_OK");
-          '
+          sudo -n unshare --net -- /usr/bin/setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- /usr/bin/env -i PATH="$(dirname "$NODE_BIN"):/usr/bin:/bin" HOME="$PAY_QA_WORK" "$NODE_BIN" --input-type=module -e "import {Pool} from 'pg';if(typeof Pool!=='function')process.exit(1);console.log('PAY466_PG_IMPORT_OK');"
+          echo PAY466_NO_OFFICIAL_DB_OR_BANK_REQUEST
       - name: Remove private staging
         if: always()
         shell: bash

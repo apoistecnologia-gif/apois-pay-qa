@@ -1,0 +1,107 @@
+name: PAY427 integrated monthly QA
+on:
+  push:
+    branches: ['qa/pay422-integrated-20261213']
+    paths: ['.github/workflows/pay427-integrated.yml']
+permissions: {}
+concurrency:
+  group: apois-pay427-integrated
+  cancel-in-progress: false
+jobs:
+  proof:
+    if: github.repository == 'apoistecnologia-gif/apois-pay-qa' && github.event_name == 'push' && github.ref == 'refs/heads/qa/pay422-integrated-20261213'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Read only pinned private inputs
+        shell: bash
+        env:
+          PAY_QA_READ_TOKEN: ${{ secrets.PAY_QA_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          PINS_JSON = "{\"lab/monthly-journey-journal.mjs\":\"a9f0b4486f4777056a7d51af9df2d0bbd7c88b05\",\"lab/supabase-identity/identity.sql\":\"0a377b1d32d036265b16fa08385ac6471eebcb42\",\"lab/supabase-identity/prove.mjs\":\"5803a63fc41d2674989514c113c441e5ac60ae5c\",\"lab/supabase-identity/run.sh\":\"b1ff5a0e58ba053464499b08b477effc190d33a3\",\"src/adjustments.mjs\":\"0b90d80fae92cee62c4278c021ce33387890a347\",\"src/audit-context.mjs\":\"adcea5dd789a13d5e2e27bcb3a6d837216b927d4\",\"src/c6/catalog.mjs\":\"7732ac174d79c5bdffb1360d7e09d5fafa3434aa\",\"src/c6/finance.mjs\":\"ded406c0f68b6c34da67cfefcd86695a15c53bb5\",\"src/c6/journal.mjs\":\"c1723554e17333c5a7544709c9c01962092873e1\",\"src/evidence.mjs\":\"b7f0c8513380fa8eff41c8235089019ff577d187\",\"src/financial.mjs\":\"5d0735fbe7300de59c7d85d9dd2afcb230c00622\",\"src/ledger.mjs\":\"db9065748d0e41d78f443cd7024463d6b88b23b7\",\"src/mercadopago-lookup-journal.mjs\":\"424f3d34c4c2de2e06880a4cbace040534598a53\",\"src/mercadopago-orders-webhook.mjs\":\"87fc9ca7cc7d46005ae68e43de957026357a4dda\",\"src/mercadopago-webhook-inbox.mjs\":\"8339c3532d68eff98dc6998c4cc964a859c289c6\",\"src/monitoring.mjs\":\"1dc2a9540ababf31791f8829f95e74c79cfa5215\",\"src/monthly-notice-channels.mjs\":\"e56bae7fd799e074e8dd970a0f6ee7595d40a28e\",\"src/monthly-notice-identity.mjs\":\"5f7605b492cea11692f901b8b43d1e86b7758cef\",\"src/monthly-pix-contract.mjs\":\"9c59e742b2c269b456bf981ff05c8167e89cd454\",\"src/monthly-pix-reservation.mjs\":\"a0e1a2923c20786ccfbdf4f9b1864959eeec7e30\",\"src/monthly-plan-catalog.mjs\":\"486fe25949f889fca86ba17165ed4b98cf34b794\",\"src/monthly-renewal-clock.mjs\":\"923265fbf5915309b2e2945850513b8386e03122\",\"src/recipient-finance.mjs\":\"d858c7912bf825dfca446eca716cc00dcb32df57\",\"src/reconciliation.mjs\":\"224e4567292d2a176c1608dac096011901927c3e\",\"src/reports.mjs\":\"f12f5e55da4c211d67de3c175d711e5fa578358f\",\"src/review-center.mjs\":\"272c18da2bab9f36cc98db0bc8f3f8317a2fcfc0\",\"src/security.mjs\":\"f8631da13fa2bf2e272b61a1efb468f32d85ad47\",\"src/split.mjs\":\"b786c209c589ede3c816613f1cd7ec5b46ea4ba1\",\"src/store.mjs\":\"a8834f5c437f14870bac0cf2ce34c5078fd0b5a1\",\"src/tariff-catalog.mjs\":\"6695b39daddb2b9104aaeff14d3541aece5d5d5d\",\"src/tariffs.mjs\":\"5109258a57b68928000daad0371b5813cd10e516\",\"test/monthly-pix-reservation.test.mjs\":\"d21dbad5d5c04a1ce5c89424bef3bc13c014d13f\",\"test/monthly-renewal-clock.test.mjs\":\"84859aeb57b64436bbfd0cf6864018a8625d3231\"}"
+          import base64, hashlib, json, os, pathlib, tempfile, urllib.request
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  raise ValueError("redirect refused")
+          try:
+              token = os.environ.pop("PAY_QA_READ_TOKEN")
+              if not token:
+                  raise ValueError("credential unavailable")
+              os.umask(0o077)
+              root = pathlib.Path(tempfile.mkdtemp(prefix="apois-pay427-", dir=os.environ["RUNNER_TEMP"]))
+              with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as f:
+                  f.write("PAY_QA_WORK=" + str(root) + "\n")
+              pins = json.loads(PINS_JSON)
+              opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+              for path, sha in pins.items():
+                  req = urllib.request.Request("https://api.github.com/repos/apoistecnologia-gif/apois-pay/git/blobs/" + sha, headers={"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"})
+                  with opener.open(req, timeout=30) as response:
+                      raw = response.read(2097153)
+                  if len(raw) > 2097152:
+                      raise ValueError("response limit")
+                  blob = json.loads(raw)
+                  data = base64.b64decode("".join(blob["content"].split()), validate=True)
+                  if blob["encoding"] != "base64" or blob["sha"] != sha or len(data) > 1048576 or len(data) != blob["size"]:
+                      raise ValueError("blob metadata mismatch")
+                  if hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest() != sha:
+                      raise ValueError("blob hash mismatch")
+                  dest = root / path
+                  dest.parent.mkdir(parents=True, exist_ok=True)
+                  with dest.open("xb") as f:
+                      f.write(data)
+                  dest.chmod(0o400)
+              print("PAY427_PRIVATE_INPUTS_PINNED_OK=" + str(len(pins)))
+          except Exception:
+              print("PAY427_PRIVATE_INPUTS_FAILED")
+              raise SystemExit(1) from None
+          PY
+      - name: Select installed Node 22 or 24
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          bins=(/opt/hostedtoolcache/node/22.*/x64/bin/node /opt/hostedtoolcache/node/24.*/x64/bin/node)
+          (( ${#bins[@]} > 0 )) || { echo PAY427_NODE_UNAVAILABLE; exit 1; }
+          NODE_BIN=$(printf '%s\n' "${bins[@]}" | sort -V | tail -1)
+          "$NODE_BIN" --no-warnings -e 'require("node:sqlite"); if (+process.versions.node.split(".")[0] < 22) process.exit(1)'
+          echo "PAY_QA_NODE=$NODE_BIN" >> "$GITHUB_ENV"
+          echo PAY427_NODE_READY
+      - name: Native SQLite and renewal tests without network
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          cd "$PAY_QA_WORK"
+          mkdir -m 700 scratch
+          if ! sudo unshare --net --setgid "$(id -g)" --setuid "$(id -u)" env -i PATH="$(dirname "$PAY_QA_NODE"):/usr/bin:/bin" HOME="$PAY_QA_WORK" TMPDIR="$PAY_QA_WORK/scratch" "$PAY_QA_NODE" --test test/monthly-pix-reservation.test.mjs test/monthly-renewal-clock.test.mjs >sqlite.log 2>&1; then
+            echo PAY427_NATIVE_SQLITE_FAILED
+            exit 1
+          fi
+          grep -qx '# tests 6' sqlite.log && grep -qx '# pass 6' sqlite.log && grep -qx '# fail 0' sqlite.log && grep -qx '# skipped 0' sqlite.log
+          echo PAY427_NATIVE_SQLITE_TESTS=6
+      - name: Disposable Auth and RLS integration
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          cd "$PAY_QA_WORK"
+          if ! env -i PATH="$(dirname "$PAY_QA_NODE"):/usr/local/bin:/usr/bin:/bin" HOME="$HOME" RUNNER_TEMP="$RUNNER_TEMP" GITHUB_ACTIONS=true RUNNER_ENVIRONMENT=github-hosted GITHUB_RUN_ID="$GITHUB_RUN_ID" GITHUB_RUN_ATTEMPT="$GITHUB_RUN_ATTEMPT" bash lab/supabase-identity/run.sh >auth.log 2>&1; then
+            echo PAY427_AUTH_INTEGRATION_FAILED
+            grep -E '^PAY115_(RUNNER_PROOF_FAILED_LINE_[0-9]+|IDENTITY_PROOF_FAILED|DISPOSABLE_RUNNER_REQUIRED)$' auth.log || true
+            exit 1
+          fi
+          grep -qx PAY422_AUTH_OWN_RESERVATION_JOIN_OK auth.log
+          echo PAY422_AUTH_OWN_RESERVATION_JOIN_OK
+          echo PAY427_INTEGRATED_TESTS_OK
+      - name: Remove private staging
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -n "${PAY_QA_WORK:-}" ]]; then
+            case "$PAY_QA_WORK" in "$RUNNER_TEMP"/apois-pay427-*) rm -rf -- "$PAY_QA_WORK" ;; *) exit 1 ;; esac
+            test ! -e "$PAY_QA_WORK"
+          fi
+          echo PAY427_PRIVATE_STAGING_REMOVED

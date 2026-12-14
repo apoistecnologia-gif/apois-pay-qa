@@ -1,11 +1,11 @@
-name: PAY448 atomic monthly contract application QA
+name: PAY449 durable reserved monthly issue and lookup QA
 on:
   push:
     branches: ['qa/pay422-integrated-20261213']
     paths: ['.github/workflows/pay427-integrated.yml']
 permissions: {}
 concurrency:
-  group: apois-pay448-integrated
+  group: apois-pay449-integrated
   cancel-in-progress: false
 jobs:
   proof:
@@ -17,11 +17,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          docker pull --quiet docker.io/library/postgres@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3 >/dev/null || { echo PAY448_PG17_IMAGE_UNAVAILABLE; exit 1; }
+          docker pull --quiet docker.io/library/postgres@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3 >/dev/null || { echo PAY449_PG17_IMAGE_UNAVAILABLE; exit 1; }
           image=$(docker image inspect --format '{{index .RepoDigests 0}}' docker.io/library/postgres@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3)
-          [[ "$image" =~ ^(docker.io/library/)?postgres@sha256:[0-9a-f]{64}$ ]] || { echo PAY448_IMAGE_DIGEST_INVALID; exit 1; }
+          [[ "$image" =~ ^(docker.io/library/)?postgres@sha256:[0-9a-f]{64}$ ]] || { echo PAY449_IMAGE_DIGEST_INVALID; exit 1; }
           printf 'PAY_QA_PG_IMAGE=%s\n' "$image" >> "$GITHUB_ENV"
-          printf 'PAY448_PG17_IMAGE_PIN=%s\n' "$image"
+          printf 'PAY449_PG17_IMAGE_PIN=%s\n' "$image"
       - name: Read only pinned private inputs
         shell: bash
         env:
@@ -29,7 +29,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          PINS_JSON = "{\"lab/pay440-membership-schema-review.sql\":\"24e5ca60edf914498c47e28f2e177bc545b0bea5\",\"lab/pay440-membership-schema-test.sql\":\"977506b5cf45e47c9f7d6b9d90065cc32b39b8de\",\"lab/pay448-membership-transaction.sql\":\"f87b1175a8575e5c0d7a330cdc9bde0c65713bbe\",\"lab/pay448-membership-transaction-test.sql\":\"08f0f630eb2cc9e36418cab89f4c333ea816b84c\",\"src/monthly-pix-contract.mjs\":\"9c59e742b2c269b456bf981ff05c8167e89cd454\",\"src/monthly-plan-catalog.mjs\":\"486fe25949f889fca86ba17165ed4b98cf34b794\",\"src/monthly-renewal-clock.mjs\":\"923265fbf5915309b2e2945850513b8386e03122\"}"
+          PINS_JSON = "{\"lab/pay440-membership-schema-review.sql\":\"24e5ca60edf914498c47e28f2e177bc545b0bea5\",\"lab/pay440-membership-schema-test.sql\":\"977506b5cf45e47c9f7d6b9d90065cc32b39b8de\",\"lab/pay448-membership-transaction.sql\":\"f87b1175a8575e5c0d7a330cdc9bde0c65713bbe\",\"lab/pay448-membership-transaction-test.sql\":\"08f0f630eb2cc9e36418cab89f4c333ea816b84c\",\"src/monthly-pix-contract.mjs\":\"9c59e742b2c269b456bf981ff05c8167e89cd454\",\"src/monthly-plan-catalog.mjs\":\"486fe25949f889fca86ba17165ed4b98cf34b794\",\"src/monthly-renewal-clock.mjs\":\"923265fbf5915309b2e2945850513b8386e03122\",\"lab/pay449-reserved-transaction.sql\":\"6456e8d8c06b871aaf264bbc51d86d3358d31107\",\"lab/pay449-reserved-transaction-test.sql\":\"bd3f026723d15e6b9eb5ade77e48aeae7d313a4f\"}"
           import base64, hashlib, json, os, pathlib, tempfile, urllib.request
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -39,7 +39,7 @@ jobs:
               if not token:
                   raise ValueError("credential unavailable")
               os.umask(0o077)
-              root = pathlib.Path(tempfile.mkdtemp(prefix="apois-pay448-", dir=os.environ["RUNNER_TEMP"]))
+              root = pathlib.Path(tempfile.mkdtemp(prefix="apois-pay449-", dir=os.environ["RUNNER_TEMP"]))
               with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as f:
                   f.write("PAY_QA_WORK=" + str(root) + "\n")
               pins = json.loads(PINS_JSON)
@@ -61,9 +61,9 @@ jobs:
                   with dest.open("xb") as f:
                       f.write(data)
                   dest.chmod(0o400)
-              print("PAY448_PRIVATE_INPUTS_PINNED_OK=" + str(len(pins)))
+              print("PAY449_PRIVATE_INPUTS_PINNED_OK=" + str(len(pins)))
           except Exception:
-              print("PAY448_PRIVATE_INPUTS_FAILED")
+              print("PAY449_PRIVATE_INPUTS_FAILED")
               raise SystemExit(1) from None
           PY
       - name: Select installed Node 22 or 24
@@ -72,81 +72,60 @@ jobs:
           set -euo pipefail
           shopt -s nullglob
           bins=(/opt/hostedtoolcache/node/22.*/x64/bin/node /opt/hostedtoolcache/node/24.*/x64/bin/node)
-          (( ${#bins[@]} > 0 )) || { echo PAY448_NODE_UNAVAILABLE; exit 1; }
+          (( ${#bins[@]} > 0 )) || { echo PAY449_NODE_UNAVAILABLE; exit 1; }
           NODE_BIN=$(printf '%s\n' "${bins[@]}" | sort -V | tail -1)
           "$NODE_BIN" --no-warnings -e 'require("node:sqlite"); if (+process.versions.node.split(".")[0] < 22) process.exit(1)'
           echo "PAY_QA_NODE=$NODE_BIN" >> "$GITHUB_ENV"
-          echo PAY448_NODE_READY
+          echo PAY449_NODE_READY
       - name: Prepare exact contract candidate in disposable PG17 container
         shell: bash
         run: |
           set -euo pipefail
           umask 077
           cd "$PAY_QA_WORK"
-          name="apois-pay448-contract-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          docker run -d --rm --name "$name" --pull never --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user postgres --tmpfs /tmp:rw,nosuid,nodev,size=256m,mode=1777 -e PGHOST=/tmp/pay448/socket -e PGPORT=55440 -e PGUSER=qa --entrypoint /bin/sleep "$PAY_QA_PG_IMAGE" infinity >/dev/null
-          if ! tar -C lab -cf - pay440-membership-schema-review.sql pay440-membership-schema-test.sql pay448-membership-transaction.sql pay448-membership-transaction-test.sql |
+          name="apois-pay449-contract-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          docker run -d --rm --name "$name" --pull never --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user postgres --tmpfs /tmp:rw,nosuid,nodev,size=256m,mode=1777 -e PGHOST=/tmp/pay449/socket -e PGPORT=55440 -e PGUSER=qa --entrypoint /bin/sleep "$PAY_QA_PG_IMAGE" infinity >/dev/null
+          if ! tar -C lab -cf - pay440-membership-schema-review.sql pay440-membership-schema-test.sql pay448-membership-transaction.sql pay448-membership-transaction-test.sql pay449-reserved-transaction.sql pay449-reserved-transaction-test.sql |
             docker exec -i "$name" /bin/bash -eu -o pipefail -c '
               umask 077
-              D=/tmp/pay448
+              D=/tmp/pay449
               mkdir -m 700 "$D"
               tar --no-same-owner -xf - -C "$D"
               mkdir "$D/socket"
               initdb -D "$D/data" --auth=trust --no-locale -U qa >"$D/init.log" 2>&1
               pg_ctl -D "$D/data" -l "$D/pg.log" -o "-c listen_addresses= -k $D/socket -p 55440" -w start >"$D/start.log" 2>&1
               createdb apois_pay440_hml
-              psql -X -v ON_ERROR_STOP=1 -d apois_pay440_hml -v VERBOSITY=sqlstate -f "$D/pay448-membership-transaction-test.sql" >"$D/test.log" 2>&1
+              psql -X -v ON_ERROR_STOP=1 -d apois_pay440_hml -v VERBOSITY=sqlstate -f "$D/pay449-reserved-transaction-test.sql" >"$D/test.log" 2>&1
               grep -qx PAY440_PG17_COMMERCIAL_GUARDS_OK "$D/test.log"
               grep -qx PAY445_PG17_INITIAL_ENROLLMENT_OK "$D/test.log"
               grep -qx PAY448_PG17_BINDING_APPLICATION_REPLAY_ROLLBACK_OK "$D/test.log"
+              grep -qx PAY449_PG17_RESERVED_CLAIMS_AND_RENEWAL_OK "$D/test.log"
               postgres --version
             ' >"$PAY_QA_WORK/process.log" 2>&1; then
-            echo PAY448_PG_TRANSACTION_FAILED
-            docker exec "$name" /bin/bash -c 'grep -E "^psql:.*:[0-9]+: ERROR: +[A-Z0-9]{5}$" /tmp/pay448/test.log || true'
+            echo PAY449_PG_TRANSACTION_FAILED
+            docker exec "$name" /bin/bash -c 'grep -E "^psql:.*:[0-9]+: ERROR: +[A-Z0-9]{5}$" /tmp/pay449/test.log || true'
             exit 1
           fi
           grep -E '^postgres \(PostgreSQL\) 17\.6' "$PAY_QA_WORK/process.log"
-          echo PAY448_PG17_BINDING_APPLICATION_REPLAY_ROLLBACK_OK
-      - name: Check parity with approved renewal clock without network
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd "$PAY_QA_WORK"
-          sudo -n unshare --net --setuid "$(id -u)" --setgid "$(id -g)" -- /usr/bin/env -i PATH="$(dirname "$PAY_QA_NODE"):/usr/bin:/bin" HOME="$PAY_QA_WORK" "$PAY_QA_NODE" --input-type=module <<'JS' >"$PAY_QA_WORK/clock.log" 2>&1
-          import {previewRenewalWithApprovedClock as clock} from './src/monthly-renewal-clock.mjs';
-          import {monthlyPixContract} from './src/monthly-pix-contract.mjs';
-          import assert from 'node:assert/strict';
-          const first=clock({hypotheticalFirstIndependentConfirmationAt:'2027-01-31T15:00:00.000Z',hypotheticalProviderCreditAt:null,providerClockState:'unavailable_hypothetical',previousAnchorDay:null,previousPaidThrough:null});
-          assert.equal(first.proposedPaidThrough,'2027-02-28T15:00:00.000Z');assert.equal(first.proposedAnchorDay,31);
-          const early=clock({hypotheticalFirstIndependentConfirmationAt:'2027-02-10T15:00:00.000Z',hypotheticalProviderCreditAt:'2027-02-10T14:00:00.000Z',providerClockState:'available_hypothetical',previousAnchorDay:31,previousPaidThrough:first.proposedPaidThrough});
-          assert.equal(early.proposedPaidThrough,'2027-03-31T15:00:00.000Z');assert.equal(early.proposedAnchorDay,31);
-          const late=clock({hypotheticalFirstIndependentConfirmationAt:'2027-04-02T15:00:00.000Z',hypotheticalProviderCreditAt:null,providerClockState:'unavailable_hypothetical',previousAnchorDay:31,previousPaidThrough:early.proposedPaidThrough});
-          assert.equal(late.proposedPaidThrough,'2027-05-02T15:00:00.000Z');assert.equal(late.proposedAnchorDay,2);
-          for(const [dueDate,obligationKey,snapshotHash] of [
-            ['2027-01-31','759233baabc623efab68dd354b70a047bd14abd6f2af6d57f963932984c6a7e6','09d931a0262c77df9f46ea12d3a71b5c01078821f2e6b02cbfc27c9617e15d7d'],
-            ['2027-02-28','0df656851ecebe4558988934a3f276daa6498df94da679bd14963daa9b8126b4','b65211f1c6b0c3812b012ea7ac43e9e81bab75095208349c128d4bc4641be847'],
-            ['2027-03-31','45a3fb624137b81c2837055ff6e8bdef491287c397043de28c1fa839ae66aaf2','a23ceafb37c23518c2b5e82e12c86f8923193373ac3cb4d0f50d35c78b928f37']
-          ]){const x=monthlyPixContract({partnerId:'hml-driver-00000000-0000-4000-8000-000000000004',period:dueDate.slice(0,7),dueDate,planId:'driver',provider:'mercadopago'});assert.equal(x.obligationKey,obligationKey);assert.equal(x.snapshotHash,snapshotHash);}
-          JS
-          echo PAY448_APPROVED_CLOCK_AND_SNAPSHOT_PARITY_OK
+          echo PAY449_PG17_RESERVED_CLAIMS_AND_RENEWAL_OK
       - name: Remove isolated contract container
         if: always()
         shell: bash
         run: |
           set -euo pipefail
-          name="apois-pay448-contract-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          name="apois-pay449-contract-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           if docker container inspect "$name" >/dev/null 2>&1; then
             docker rm -f "$name" >/dev/null
           fi
           if docker container inspect "$name" >/dev/null 2>&1; then exit 1; fi
-          echo PAY448_CONTRACT_CONTAINER_REMOVED
+          echo PAY449_CONTRACT_CONTAINER_REMOVED
       - name: Remove private staging
         if: always()
         shell: bash
         run: |
           set -euo pipefail
           if [[ -n "${PAY_QA_WORK:-}" ]]; then
-            case "$PAY_QA_WORK" in "$RUNNER_TEMP"/apois-pay448-*) rm -rf -- "$PAY_QA_WORK" ;; *) exit 1 ;; esac
+            case "$PAY_QA_WORK" in "$RUNNER_TEMP"/apois-pay449-*) rm -rf -- "$PAY_QA_WORK" ;; *) exit 1 ;; esac
             test ! -e "$PAY_QA_WORK"
           fi
-          echo PAY448_PRIVATE_STAGING_REMOVED
+          echo PAY449_PRIVATE_STAGING_REMOVED

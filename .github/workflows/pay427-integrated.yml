@@ -77,12 +77,29 @@ jobs:
           if ! sudo -n unshare --net --setuid "$(id -u)" --setgid "$(id -g)" -- /usr/bin/env -i PATH="$(dirname "$PAY_QA_NODE"):/usr/bin:/bin" HOME="$PAY_QA_WORK" /bin/bash -eu -o pipefail -c '
             test "$(awk "NR>2 {gsub(/^[[:space:]]+|:.*/,\"\"); print}" /proc/net/dev)" = lo || exit 77
             echo PAY447_NETWORK_NAMESPACE_OK
-            exec "$1" --no-warnings --test test/mercadopago-reserved-monthly.test.mjs
+            exec "$1" --no-warnings --test --test-reporter=tap test/mercadopago-reserved-monthly.test.mjs
           ' _ "$PAY_QA_NODE" >"$PAY_QA_WORK/tap.log" 2>&1; then
             echo PAY447_NODE_TEST_FAILED
             grep -E '^# (tests|pass|fail) [0-9]+$' "$PAY_QA_WORK/tap.log" || true
             exit 1
           fi
+          grep -Ex '^(PAY447_NETWORK_NAMESPACE_OK|# (tests|pass|fail) [0-9]+) "$PAY_QA_WORK/tap.log"
+          grep -qx '# pass 4' "$PAY_QA_WORK/tap.log"
+          grep -qx '# fail 0' "$PAY_QA_WORK/tap.log"
+          echo PAY447_RESERVED_ORDERS_TESTS_OK=4
+          echo PAY447_NEW_CASES=2
+      - name: Remove private staging
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -n "${PAY_QA_WORK:-}" ]]; then
+            case "$PAY_QA_WORK" in "$RUNNER_TEMP"/apois-pay447-*) rm -rf -- "$PAY_QA_WORK" ;; *) exit 1 ;; esac
+            test ! -e "$PAY_QA_WORK"
+          fi
+          echo PAY447_PRIVATE_STAGING_REMOVED
+ "$PAY_QA_WORK/tap.log"
+          grep -qx PAY447_NETWORK_NAMESPACE_OK "$PAY_QA_WORK/tap.log"
           grep -qx '# tests 4' "$PAY_QA_WORK/tap.log"
           grep -qx '# pass 4' "$PAY_QA_WORK/tap.log"
           grep -qx '# fail 0' "$PAY_QA_WORK/tap.log"

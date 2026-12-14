@@ -1,11 +1,11 @@
-name: PAY449 durable reserved monthly issue and lookup QA
+name: PAY450 monthly native permit boundary QA
 on:
   push:
     branches: ['qa/pay422-integrated-20261213']
     paths: ['.github/workflows/pay427-integrated.yml']
 permissions: {}
 concurrency:
-  group: apois-pay449-integrated
+  group: apois-pay450-integrated
   cancel-in-progress: false
 jobs:
   proof:
@@ -13,15 +13,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - name: Resolve official PostgreSQL 17.6 image before private inputs
-        shell: bash
-        run: |
-          set -euo pipefail
-          docker pull --quiet docker.io/library/postgres@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3 >/dev/null || { echo PAY449_PG17_IMAGE_UNAVAILABLE; exit 1; }
-          image=$(docker image inspect --format '{{index .RepoDigests 0}}' docker.io/library/postgres@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3)
-          [[ "$image" =~ ^(docker.io/library/)?postgres@sha256:[0-9a-f]{64}$ ]] || { echo PAY449_IMAGE_DIGEST_INVALID; exit 1; }
-          printf 'PAY_QA_PG_IMAGE=%s\n' "$image" >> "$GITHUB_ENV"
-          printf 'PAY449_PG17_IMAGE_PIN=%s\n' "$image"
       - name: Read only pinned private inputs
         shell: bash
         env:
@@ -29,7 +20,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          PINS_JSON = "{\"lab/pay440-membership-schema-review.sql\":\"24e5ca60edf914498c47e28f2e177bc545b0bea5\",\"lab/pay440-membership-schema-test.sql\":\"977506b5cf45e47c9f7d6b9d90065cc32b39b8de\",\"lab/pay448-membership-transaction.sql\":\"f87b1175a8575e5c0d7a330cdc9bde0c65713bbe\",\"lab/pay448-membership-transaction-test.sql\":\"08f0f630eb2cc9e36418cab89f4c333ea816b84c\",\"src/monthly-pix-contract.mjs\":\"9c59e742b2c269b456bf981ff05c8167e89cd454\",\"src/monthly-plan-catalog.mjs\":\"486fe25949f889fca86ba17165ed4b98cf34b794\",\"src/monthly-renewal-clock.mjs\":\"923265fbf5915309b2e2945850513b8386e03122\",\"lab/pay449-reserved-transaction.sql\":\"6456e8d8c06b871aaf264bbc51d86d3358d31107\",\"lab/pay449-reserved-transaction-test.sql\":\"26ff8def5a73d1ed4dbafeb77d9afcbc2371b68a\"}"
+          PINS_JSON = "{\"src/adjustments.mjs\":\"0b90d80fae92cee62c4278c021ce33387890a347\",\"src/audit-context.mjs\":\"adcea5dd789a13d5e2e27bcb3a6d837216b927d4\",\"src/c6/catalog.mjs\":\"7732ac174d79c5bdffb1360d7e09d5fafa3434aa\",\"src/c6/finance.mjs\":\"ded406c0f68b6c34da67cfefcd86695a15c53bb5\",\"src/c6/journal.mjs\":\"c1723554e17333c5a7544709c9c01962092873e1\",\"src/evidence.mjs\":\"b7f0c8513380fa8eff41c8235089019ff577d187\",\"src/financial.mjs\":\"5d0735fbe7300de59c7d85d9dd2afcb230c00622\",\"src/ledger.mjs\":\"db9065748d0e41d78f443cd7024463d6b88b23b7\",\"src/mercadopago-lookup-journal.mjs\":\"424f3d34c4c2de2e06880a4cbace040534598a53\",\"src/mercadopago-orders-webhook.mjs\":\"87fc9ca7cc7d46005ae68e43de957026357a4dda\",\"src/mercadopago-webhook-inbox.mjs\":\"8339c3532d68eff98dc6998c4cc964a859c289c6\",\"src/monitoring.mjs\":\"1dc2a9540ababf31791f8829f95e74c79cfa5215\",\"src/monthly-notice-channels.mjs\":\"e56bae7fd799e074e8dd970a0f6ee7595d40a28e\",\"src/monthly-notice-identity.mjs\":\"5f7605b492cea11692f901b8b43d1e86b7758cef\",\"src/monthly-pix-contract.mjs\":\"9c59e742b2c269b456bf981ff05c8167e89cd454\",\"src/monthly-pix-reservation.mjs\":\"c1dc868c87af1359b63d0a9694a35e0220d0b7fd\",\"src/monthly-plan-catalog.mjs\":\"486fe25949f889fca86ba17165ed4b98cf34b794\",\"src/monthly-renewal-clock.mjs\":\"923265fbf5915309b2e2945850513b8386e03122\",\"src/recipient-finance.mjs\":\"d858c7912bf825dfca446eca716cc00dcb32df57\",\"src/reconciliation.mjs\":\"224e4567292d2a176c1608dac096011901927c3e\",\"src/reports.mjs\":\"f12f5e55da4c211d67de3c175d711e5fa578358f\",\"src/review-center.mjs\":\"272c18da2bab9f36cc98db0bc8f3f8317a2fcfc0\",\"src/security.mjs\":\"f8631da13fa2bf2e272b61a1efb468f32d85ad47\",\"src/split.mjs\":\"b786c209c589ede3c816613f1cd7ec5b46ea4ba1\",\"src/store.mjs\":\"a8834f5c437f14870bac0cf2ce34c5078fd0b5a1\",\"src/tariff-catalog.mjs\":\"6695b39daddb2b9104aaeff14d3541aece5d5d5d\",\"src/tariffs.mjs\":\"5109258a57b68928000daad0371b5813cd10e516\",\"src/mercadopago-orders-contract.mjs\":\"1453678404f0fccffbcea952adb88670685e987b\",\"src/mercadopago-reserved-monthly.mjs\":\"1d8d17fbc24ff9350c39b7cf0fe40dde445f18ed\",\"test/mercadopago-reserved-monthly.test.mjs\":\"79f78fd0130635bed549efda699992ba849eb38b\",\"src/private-proof-orders-capture.mjs\":\"a4691c7ba8a0fc79cf5886ec98c77e4472a9ade3\",\"src/private-proof-issuance-custody.mjs\":\"3d3f229072deb343692b6b18bebd2179b94cd709\",\"src/private-proof-executor-supervisor.mjs\":\"ce0b0ef3c2b5c04e3259b18074fc682ef51d453a\",\"src/private-proof-executor-host-admission.mjs\":\"9a3c8692f6733fb20985bf7196c264e14c971478\",\"src/private-proof-native-orders-read.mjs\":\"7c9c01689522c8bffee17ae32c78932e61552c5e\",\"src/private-proof-executor-process-check.mjs\":\"8578de4cd0543a375df744eff1f81a140643f7b2\",\"src/private-proof-lookup-custody.mjs\":\"419b98a2cb1bb8c115c2c14535fcacb934f984a7\",\"src/private-proof-administrative-coordinator.mjs\":\"a4adf73ec43a0bf2ce07e7bc186b145ea16f3bca\",\"src/private-proof-custody-admission.mjs\":\"5118297817bb1b0c6c27e608bc3da25b184f24f0\",\"src/private-proof-executor-boundary.mjs\":\"cbbff23c430001cd81ab81ef691ba477cc56deeb\",\"src/private-proof-evidence-attestation.mjs\":\"22d832be263b8f46cf9d3234c2ca94a2b0e8747c\",\"src/private-proof-issuance-host-policy.mjs\":\"9c338de2c813850edb685b77d6fdc0feaced6070\",\"src/private-proof-release-report-preview.mjs\":\"8abf6b74c5d20481c33a9a1aa1c2ac7355ef623d\",\"src/private-proof-reconciliation-preview.mjs\":\"66034f0352bcee9f56a23ee356e8c6685ba62441\",\"src/private-proof-empty-snapshot.mjs\":\"0fe3d8293bd776c1737020d959d77a8d327138c3\",\"src/monthly-native-admission.mjs\":\"8b45d4669de8fc96f66d46986696d72b7ec9a1f6\",\"test/monthly-native-admission.test.mjs\":\"f058bc440039fb6da2638114325e709e206ed2d8\"}"
           import base64, hashlib, json, os, pathlib, tempfile, urllib.request
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -39,7 +30,7 @@ jobs:
               if not token:
                   raise ValueError("credential unavailable")
               os.umask(0o077)
-              root = pathlib.Path(tempfile.mkdtemp(prefix="apois-pay449-", dir=os.environ["RUNNER_TEMP"]))
+              root = pathlib.Path(tempfile.mkdtemp(prefix="apois-pay450-", dir=os.environ["RUNNER_TEMP"]))
               with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as f:
                   f.write("PAY_QA_WORK=" + str(root) + "\n")
               pins = json.loads(PINS_JSON)
@@ -61,9 +52,9 @@ jobs:
                   with dest.open("xb") as f:
                       f.write(data)
                   dest.chmod(0o400)
-              print("PAY449_PRIVATE_INPUTS_PINNED_OK=" + str(len(pins)))
+              print("PAY450_PRIVATE_INPUTS_PINNED_OK=" + str(len(pins)))
           except Exception:
-              print("PAY449_PRIVATE_INPUTS_FAILED")
+              print("PAY450_PRIVATE_INPUTS_FAILED")
               raise SystemExit(1) from None
           PY
       - name: Select installed Node 22 or 24
@@ -72,60 +63,40 @@ jobs:
           set -euo pipefail
           shopt -s nullglob
           bins=(/opt/hostedtoolcache/node/22.*/x64/bin/node /opt/hostedtoolcache/node/24.*/x64/bin/node)
-          (( ${#bins[@]} > 0 )) || { echo PAY449_NODE_UNAVAILABLE; exit 1; }
+          (( ${#bins[@]} > 0 )) || { echo PAY450_NODE_UNAVAILABLE; exit 1; }
           NODE_BIN=$(printf '%s\n' "${bins[@]}" | sort -V | tail -1)
           "$NODE_BIN" --no-warnings -e 'require("node:sqlite"); if (+process.versions.node.split(".")[0] < 22) process.exit(1)'
           echo "PAY_QA_NODE=$NODE_BIN" >> "$GITHUB_ENV"
-          echo PAY449_NODE_READY
-      - name: Prepare exact contract candidate in disposable PG17 container
+          echo PAY450_NODE_READY
+      - name: Offline monthly native permit tests
         shell: bash
         run: |
           set -euo pipefail
           umask 077
           cd "$PAY_QA_WORK"
-          name="apois-pay449-contract-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          docker run -d --rm --name "$name" --pull never --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user postgres --tmpfs /tmp:rw,nosuid,nodev,size=256m,mode=1777 -e PGHOST=/tmp/pay449/socket -e PGPORT=55440 -e PGUSER=qa --entrypoint /bin/sleep "$PAY_QA_PG_IMAGE" infinity >/dev/null
-          if ! tar -C lab -cf - pay440-membership-schema-review.sql pay440-membership-schema-test.sql pay448-membership-transaction.sql pay448-membership-transaction-test.sql pay449-reserved-transaction.sql pay449-reserved-transaction-test.sql |
-            docker exec -i "$name" /bin/bash -eu -o pipefail -c '
-              umask 077
-              D=/tmp/pay449
-              mkdir -m 700 "$D"
-              tar --no-same-owner -xf - -C "$D"
-              mkdir "$D/socket"
-              initdb -D "$D/data" --auth=trust --no-locale -U qa >"$D/init.log" 2>&1
-              pg_ctl -D "$D/data" -l "$D/pg.log" -o "-c listen_addresses= -k $D/socket -p 55440" -w start >"$D/start.log" 2>&1
-              createdb apois_pay440_hml
-              psql -X -v ON_ERROR_STOP=1 -d apois_pay440_hml -v VERBOSITY=sqlstate -f "$D/pay449-reserved-transaction-test.sql" >"$D/test.log" 2>&1
-              grep -qx PAY440_PG17_COMMERCIAL_GUARDS_OK "$D/test.log"
-              grep -qx PAY445_PG17_INITIAL_ENROLLMENT_OK "$D/test.log"
-              grep -qx PAY448_PG17_BINDING_APPLICATION_REPLAY_ROLLBACK_OK "$D/test.log"
-              grep -qx PAY449_PG17_RESERVED_CLAIMS_AND_RENEWAL_OK "$D/test.log"
-              postgres --version
-            ' >"$PAY_QA_WORK/process.log" 2>&1; then
-            echo PAY449_PG_TRANSACTION_FAILED
-            docker exec "$name" /bin/bash -c 'grep -E "^psql:.*:[0-9]+: ERROR: +[A-Z0-9]{5}$" /tmp/pay449/test.log || true'
+          if ! sudo -n unshare --net --setuid "$(id -u)" --setgid "$(id -g)" -- /usr/bin/env -i PATH="$(dirname "$PAY_QA_NODE"):/usr/bin:/bin" HOME="$PAY_QA_WORK" /bin/bash -eu -o pipefail -c '
+            test "$(awk "NR>2 {gsub(/^[[:space:]]+|:.*/,\"\"); print}" /proc/net/dev)" = lo || exit 77
+            echo PAY450_NETWORK_NAMESPACE_OK
+            exec "$1" --no-warnings --test --test-reporter=tap test/monthly-native-admission.test.mjs
+          ' _ "$PAY_QA_NODE" >"$PAY_QA_WORK/tap.log" 2>&1; then
+            echo PAY450_NODE_TEST_FAILED
+            grep -E '^# (tests|pass|fail) [0-9]+$' "$PAY_QA_WORK/tap.log" || true
             exit 1
           fi
-          grep -E '^postgres \(PostgreSQL\) 17\.6' "$PAY_QA_WORK/process.log"
-          echo PAY449_PG17_RESERVED_CLAIMS_AND_RENEWAL_OK
-      - name: Remove isolated contract container
-        if: always()
-        shell: bash
-        run: |
-          set -euo pipefail
-          name="apois-pay449-contract-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          if docker container inspect "$name" >/dev/null 2>&1; then
-            docker rm -f "$name" >/dev/null
-          fi
-          if docker container inspect "$name" >/dev/null 2>&1; then exit 1; fi
-          echo PAY449_CONTRACT_CONTAINER_REMOVED
+          grep -Ex '^(PAY450_NETWORK_NAMESPACE_OK|# (tests|pass|fail) [0-9]+)$' "$PAY_QA_WORK/tap.log"
+          grep -qx PAY450_NETWORK_NAMESPACE_OK "$PAY_QA_WORK/tap.log"
+          grep -qx '# tests 3' "$PAY_QA_WORK/tap.log"
+          grep -qx '# pass 3' "$PAY_QA_WORK/tap.log"
+          grep -qx '# fail 0' "$PAY_QA_WORK/tap.log"
+          echo PAY450_NATIVE_ADMISSION_TESTS_OK=3
+          echo PAY450_NEW_CASES=3
       - name: Remove private staging
         if: always()
         shell: bash
         run: |
           set -euo pipefail
           if [[ -n "${PAY_QA_WORK:-}" ]]; then
-            case "$PAY_QA_WORK" in "$RUNNER_TEMP"/apois-pay449-*) rm -rf -- "$PAY_QA_WORK" ;; *) exit 1 ;; esac
+            case "$PAY_QA_WORK" in "$RUNNER_TEMP"/apois-pay450-*) rm -rf -- "$PAY_QA_WORK" ;; *) exit 1 ;; esac
             test ! -e "$PAY_QA_WORK"
           fi
-          echo PAY449_PRIVATE_STAGING_REMOVED
+          echo PAY450_PRIVATE_STAGING_REMOVED

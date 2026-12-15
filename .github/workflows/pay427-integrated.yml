@@ -1,4 +1,4 @@
-name: PAY582 offline protected provisioner
+name: PAY583R scoped API offline adapter
 on:
   push:
     branches: ['qa/pay422-integrated-20261213']
@@ -20,7 +20,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          PINS_JSON = "{\"scripts/pay580-prepare-reconciliation-config.py\":\"a2acad2159cd985d86781c045108a74b6d34deaf\",\"docs/review/pay581-reconciliation-login.sql\":\"faf8c382226783485d30ca692e9ab889c064c9c4\",\"scripts/pay582-provision-reconciliation.py\":\"f9248179c3045091553348fa062fe779297366ab\",\"lab/pay582-provision-test.py\":\"c604bb7c67549aee4e777a24417b65ac18dccb40\"}"
+          PINS_JSON = "{\"scripts/pay582-provision-reconciliation.py\":\"f9248179c3045091553348fa062fe779297366ab\",\"docs/review/pay581-reconciliation-login.sql\":\"faf8c382226783485d30ca692e9ab889c064c9c4\",\"scripts/pay583r-management-provision.py\":\"3e527164fedd592a0dae6534beb669b9bc9e1983\",\"lab/pay583r-management-test.py\":\"82f69d8c1e5201ad06f8d3ced2886fb53f281e85\"}"
           import base64, hashlib, json, os, pathlib, tempfile, urllib.request
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -62,12 +62,12 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
-          if ! sudo /usr/bin/unshare --net -- /usr/bin/python3 -I -B "$PAY_QA_WORK/lab/pay582-provision-test.py" > "$PAY_QA_WORK/result.log" 2>&1; then
-            echo PAY582_OFFLINE_QA_FAILED
+          if ! sudo /usr/bin/unshare --net -- /usr/bin/python3 -I -B "$PAY_QA_WORK/lab/pay583r-management-test.py" > "$PAY_QA_WORK/result.log" 2>&1; then
+            echo PAY583R_OFFLINE_QA_FAILED
             grep -E '^(FAIL|ERROR): test_[a-z_]+|^Ran [0-9]+ tests|^FAILED' "$PAY_QA_WORK/result.log" || true
             exit 1
           fi
-          grep -x 'PAY582_OFFLINE_QA_OK=11' "$PAY_QA_WORK/result.log"
+          grep -x 'PAY583R_OFFLINE_QA_OK=6' "$PAY_QA_WORK/result.log"
       - name: Remove private staging
         if: always()
         shell: bash

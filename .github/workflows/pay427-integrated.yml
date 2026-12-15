@@ -1,4 +1,4 @@
-name: PAY558 directional authorization
+name: PAY579 durable monthly notice PostgreSQL
 on:
   push:
     branches: ['qa/pay422-integrated-20261213']
@@ -13,6 +13,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
+      - name: Pull pinned PostgreSQL 17.6
+        run: docker pull --quiet docker.io/library/postgres@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3 >/dev/null
       - name: Read only pinned private inputs
         shell: bash
         env:
@@ -20,7 +22,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          PINS_JSON = "{\"lab/pay558-directional-authority.mjs\":\"faec018e4a7d8f5d0a824a37fb9dce8719900fec\",\"lab/pay558-directional-authority.test.mjs\":\"efb81ebf2f2afc7280da958a209872a8d39c02a1\"}"
+          PINS_JSON = "{\"docs/review/pay462-install-dormant.sql\":\"091cfba165aa518d7140d05cb9dc3b1451c6825d\",\"lab/pay462-install-dormant-test.sql\":\"7766a73361333f39e304a5757be1a5841e86043b\",\"docs/review/pay477-standing-claim.sql\":\"1026e2c3aeb5b9de37f5e18db6e3e70c66e9bbe0\",\"docs/review/pay488-recovery-candidates.sql\":\"94bfaa0e41a44e00b9986b92f13771d1db0b2e97\",\"docs/review/pay489-renewal-contract.sql\":\"3cd7b37e918f6cc14ce25dcd725ef7a4ab1328e8\",\"docs/review/pay490-terminal-lookups.sql\":\"55eb99454b495397aa7b661a2d9a860774edc9ea\",\"docs/review/pay491-reissue-attempts.sql\":\"b854001216f54cc265059542b88cfe242b307610\",\"docs/review/pay494-notice-push-queue.sql\":\"fe8d820707194a275985a8ef0b9a6bee27e43bcb\",\"docs/review/pay496-driver-status.sql\":\"04e6fde84b60de38501e1fcdf6a312aea767112d\",\"docs/review/pay496-push-handoff.sql\":\"bd5e0ea3e5a7a5b96bfbcaf77279aa3d61d1bbc0\",\"docs/review/pay579-push-receipt-handoff.sql\":\"d9ff6f4876fdfc0587463003cb2e0b956c4a58ce\",\"lab/pay579-push-durable-test.sql\":\"e2e57cc7b2681ed29a624e75a6743635625fad7f\"}"
           import base64, hashlib, json, os, pathlib, tempfile, urllib.request
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -57,25 +59,54 @@ jobs:
               print("PAY451_PRIVATE_INPUTS_FAILED")
               raise SystemExit(1) from None
           PY
-      - name: Run isolated directional signature tests
+      - name: Install dormant candidate in isolated PG17
         shell: bash
         run: |
           set -euo pipefail
           umask 077
           cd "$PAY_QA_WORK"
-          shopt -s nullglob
-          bins=(/opt/hostedtoolcache/node/24.*/x64/bin/node /opt/hostedtoolcache/node/22.*/x64/bin/node)
-          (( ${#bins[@]} > 0 )) || { echo PAY558_NODE_UNAVAILABLE; exit 1; }
-          NODE_BIN=$(printf '%s\n' "${bins[@]}" | sort -V | tail -1)
-          if ! sudo -n unshare --net -- /usr/bin/setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- /usr/bin/env -i PATH="$(dirname "$NODE_BIN"):/usr/bin:/bin" HOME="$PAY_QA_WORK" "$NODE_BIN" --no-warnings --test --test-reporter=tap lab/pay558-directional-authority.test.mjs >"$PAY_QA_WORK/tap.log" 2>&1; then
-            grep -E '^# (tests|pass|fail) [0-9]+$' "$PAY_QA_WORK/tap.log" || true
-            echo PAY558_TEST_FAILED
+          name="apois-pay459-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          docker run -d --rm --name "$name" --pull never --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user postgres --tmpfs /tmp:rw,nosuid,nodev,size=256m,mode=1777 -e PGHOST=/tmp/pay459/socket -e PGPORT=55440 -e PGUSER=qa --entrypoint /bin/sleep docker.io/library/postgres@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3 infinity >/dev/null
+          if ! tar -cf - docs/review/pay462-install-dormant.sql lab/pay462-install-dormant-test.sql docs/review/pay477-standing-claim.sql docs/review/pay488-recovery-candidates.sql docs/review/pay489-renewal-contract.sql docs/review/pay490-terminal-lookups.sql docs/review/pay491-reissue-attempts.sql docs/review/pay494-notice-push-queue.sql docs/review/pay496-driver-status.sql docs/review/pay496-push-handoff.sql docs/review/pay579-push-receipt-handoff.sql lab/pay579-push-durable-test.sql |
+            docker exec -i "$name" /bin/bash -eu -o pipefail -c '
+              umask 077
+              D=/tmp/pay459
+              mkdir -m 700 "$D"
+              tar --no-same-owner -xf - -C "$D"
+              mkdir "$D/socket"
+              initdb -D "$D/data" --auth=trust --no-locale -U qa >"$D/init.log" 2>&1
+              pg_ctl -D "$D/data" -l "$D/pg.log" -o "-c listen_addresses= -k $D/socket -p 55440" -w start >"$D/start.log" 2>&1
+              psql -X -v ON_ERROR_STOP=1 -d postgres -v VERBOSITY=sqlstate -f "$D/lab/pay579-push-durable-test.sql" >"$D/test.log" 2>&1
+              grep -qx PAY579_CALENDAR_PERSISTENCE_RECEIPT_SQL_OK "$D/test.log"
+            ' >/dev/null 2>&1; then
+            echo PAY579_SQL_FAILED
+            docker exec "$name" /bin/bash -c 'grep -E "^psql:.*:[0-9]+: ERROR: +[A-Z0-9]{5}$" /tmp/pay459/test.log || true'
             exit 1
           fi
-          grep -qx '# tests 10' "$PAY_QA_WORK/tap.log"
-          grep -qx '# pass 10' "$PAY_QA_WORK/tap.log"
-          grep -qx '# fail 0' "$PAY_QA_WORK/tap.log"
-          echo PAY558_DIRECTIONAL_AUTHORITY_QA_OK=10
+          echo PAY579_CALENDAR_PERSISTENCE_RECEIPT_SQL_OK
+          # Independent concurrent sessions against the same committed synthetic claim.
+          docker exec "$name" /bin/bash -eu -o pipefail -c '
+            D=/tmp/pay459
+            k=$(psql -XqAt -v ON_ERROR_STOP=1 -d postgres -c "SELECT notice_key FROM apois_pay_monthly.monthly_push_attempts WHERE completed_at IS NULL")
+            [[ "$k" =~ ^[a-f0-9]{64}$ ]]
+            take() {
+              psql -XqAt -v ON_ERROR_STOP=1 -d postgres -c "SET ROLE service_role; SET request.jwt.claims = '\''{\"role\":\"service_role\"}'\''; SELECT count(*) FROM public.apois_monthly_push_take('\''$k'\'');"
+            }
+            take >"$D/a" & a=$!
+            take >"$D/b" & b=$!
+            wait "$a"; wait "$b"
+            test "$(sort "$D/a" "$D/b" | paste -sd, -)" = "0,1"
+            psql -XqAt -v ON_ERROR_STOP=1 -d postgres -c "SELECT count(*) FROM apois_pay_monthly.monthly_push_handoffs" | grep -qx 2
+          ' >/dev/null 2>&1
+          echo PAY579_CONCURRENT_HANDOFF_OK
+      - name: Remove isolated PG container
+        if: always()
+        run: |
+          set -euo pipefail
+          name="apois-pay459-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          if docker container inspect "$name" >/dev/null 2>&1; then docker rm -f "$name" >/dev/null; fi
+          if docker container inspect "$name" >/dev/null 2>&1; then exit 1; fi
+          echo PAY459_CONTAINER_REMOVED
       - name: Remove private staging
         if: always()
         shell: bash

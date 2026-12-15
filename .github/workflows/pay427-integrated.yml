@@ -1,4 +1,4 @@
-name: PAY581 isolated sixth reconciliation login
+name: PAY582 offline protected provisioner
 on:
   push:
     branches: ['qa/pay422-integrated-20261213']
@@ -13,8 +13,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - name: Pull pinned PostgreSQL 17.6
-        run: docker pull --quiet docker.io/library/postgres@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3 >/dev/null
       - name: Read only pinned private inputs
         shell: bash
         env:
@@ -22,7 +20,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          PINS_JSON = "{\"docs/review/pay462-install-dormant.sql\":\"091cfba165aa518d7140d05cb9dc3b1451c6825d\",\"lab/pay462-install-dormant-test.sql\":\"7766a73361333f39e304a5757be1a5841e86043b\",\"docs/review/pay477-standing-claim.sql\":\"1026e2c3aeb5b9de37f5e18db6e3e70c66e9bbe0\",\"docs/review/pay488-recovery-candidates.sql\":\"94bfaa0e41a44e00b9986b92f13771d1db0b2e97\",\"docs/review/pay489-renewal-contract.sql\":\"3cd7b37e918f6cc14ce25dcd725ef7a4ab1328e8\",\"docs/review/pay490-terminal-lookups.sql\":\"55eb99454b495397aa7b661a2d9a860774edc9ea\",\"docs/review/pay491-reissue-attempts.sql\":\"b854001216f54cc265059542b88cfe242b307610\",\"docs/review/pay494-notice-push-queue.sql\":\"fe8d820707194a275985a8ef0b9a6bee27e43bcb\",\"docs/review/pay496-driver-status.sql\":\"04e6fde84b60de38501e1fcdf6a312aea767112d\",\"docs/review/pay496-push-handoff.sql\":\"bd5e0ea3e5a7a5b96bfbcaf77279aa3d61d1bbc0\",\"docs/review/pay556-bound-reconciliation.sql\":\"9dc3fa888fb6ef04574a0a26fdcf9482c32182f3\",\"docs/review/pay581-reconciliation-login.sql\":\"faf8c382226783485d30ca692e9ab889c064c9c4\",\"lab/pay581-reconciliation-login-test.sql\":\"17a9cdd6f7f9b907cb61101b257d9cb01063bd50\",\"docs/review/pay503-legacy-status.sql\":\"8a7c97cab0e0e649eb722f1e55f1ec5c48654712\"}"
+          PINS_JSON = "{\"scripts/pay580-prepare-reconciliation-config.py\":\"a2acad2159cd985d86781c045108a74b6d34deaf\",\"docs/review/pay581-reconciliation-login.sql\":\"faf8c382226783485d30ca692e9ab889c064c9c4\",\"scripts/pay582-provision-reconciliation.py\":\"f9248179c3045091553348fa062fe779297366ab\",\"lab/pay582-provision-test.py\":\"c604bb7c67549aee4e777a24417b65ac18dccb40\"}"
           import base64, hashlib, json, os, pathlib, tempfile, urllib.request
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -59,54 +57,17 @@ jobs:
               print("PAY451_PRIVATE_INPUTS_FAILED")
               raise SystemExit(1) from None
           PY
-      - name: Verify dedicated dormant login in isolated PG17
+      - name: Test protected runner without network
         shell: bash
         run: |
           set -euo pipefail
           umask 077
-          cd "$PAY_QA_WORK"
-          name="apois-pay459-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          docker run -d --rm --name "$name" --pull never --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user postgres --tmpfs /tmp:rw,nosuid,nodev,size=256m,mode=1777 -e PGHOST=/tmp/pay459/socket -e PGPORT=55440 -e PGUSER=qa --entrypoint /bin/sleep docker.io/library/postgres@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3 infinity >/dev/null
-          if ! tar -cf - docs/review/pay462-install-dormant.sql lab/pay462-install-dormant-test.sql docs/review/pay477-standing-claim.sql docs/review/pay488-recovery-candidates.sql docs/review/pay489-renewal-contract.sql docs/review/pay490-terminal-lookups.sql docs/review/pay491-reissue-attempts.sql docs/review/pay494-notice-push-queue.sql docs/review/pay496-driver-status.sql docs/review/pay496-push-handoff.sql docs/review/pay556-bound-reconciliation.sql docs/review/pay581-reconciliation-login.sql lab/pay581-reconciliation-login-test.sql docs/review/pay503-legacy-status.sql |
-            docker exec -i "$name" /bin/bash -eu -o pipefail -c '
-              umask 077
-              D=/tmp/pay459
-              mkdir -m 700 "$D"
-              tar --no-same-owner -xf - -C "$D"
-              mkdir "$D/socket"
-              initdb -D "$D/data" --auth=trust --no-locale -U qa >"$D/init.log" 2>&1
-              pg_ctl -D "$D/data" -l "$D/pg.log" -o "-c listen_addresses= -k $D/socket -p 55440" -w start >"$D/start.log" 2>&1
-              psql -X -v ON_ERROR_STOP=1 -d postgres -v VERBOSITY=sqlstate -f "$D/lab/pay581-reconciliation-login-test.sql" >"$D/test.log" 2>&1
-              grep -qx PAY581_DORMANT_ROLE_AND_DENIALS_OK "$D/test.log"
-            ' >/dev/null 2>&1; then
-            echo PAY581_SQL_FAILED
-            docker exec "$name" /bin/bash -c 'grep -E "^psql:.*:[0-9]+: ERROR: +[A-Z0-9]{5}$" /tmp/pay459/test.log || true'
+          if ! sudo /usr/bin/unshare --net -- /usr/bin/python3 -I -B "$PAY_QA_WORK/lab/pay582-provision-test.py" > "$PAY_QA_WORK/result.log" 2>&1; then
+            echo PAY582_OFFLINE_QA_FAILED
+            grep -E '^(FAIL|ERROR): test_[a-z_]+|^Ran [0-9]+ tests|^FAILED' "$PAY_QA_WORK/result.log" || true
             exit 1
           fi
-          echo PAY581_DORMANT_ROLE_AND_DENIALS_OK
-          docker exec "$name" /bin/bash -eu -o pipefail -c '
-            umask 077
-            D=/tmp/pay459
-            { printf "%s\n" "local postgres apois_pay_monthly_reconciliation_login scram-sha-256"; cat "$D/data/pg_hba.conf"; } > "$D/hba"
-            mv "$D/hba" "$D/data/pg_hba.conf"
-            pg_ctl -D "$D/data" reload >/dev/null
-            printf "%s\n" "*:*:postgres:apois_pay_monthly_reconciliation_login:PAY581-SYNTHETIC-ONLY-DO-NOT-USE" > "$D/pass"
-            chmod 600 "$D/pass"
-            PGPASSFILE="$D/pass" psql -XwqAt -U apois_pay_monthly_reconciliation_login -d postgres -c "SELECT current_user=session_user AND current_setting('\''transaction_read_only'\'')='\''on'\'' AND NOT pg_has_role(current_user,'\''pay555_reconciliation_reader'\'','\''MEMBER'\'')" | grep -qx t
-            rm "$D/pass"
-            if psql -XwqAt -U apois_pay_monthly_reconciliation_login -d postgres -c "SELECT 1" >/dev/null 2>&1; then exit 1; fi
-            if psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -f "$D/docs/review/pay581-reconciliation-login.sql" >"$D/replay.log" 2>&1; then exit 1; fi
-            grep -Eq "ERROR: +P0001$" "$D/replay.log"
-          ' >/dev/null 2>&1
-          echo PAY581_SYNTHETIC_SCRAM_READONLY_AND_REPLAY_DENIAL_OK
-      - name: Remove isolated PG container
-        if: always()
-        run: |
-          set -euo pipefail
-          name="apois-pay459-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          if docker container inspect "$name" >/dev/null 2>&1; then docker rm -f "$name" >/dev/null; fi
-          if docker container inspect "$name" >/dev/null 2>&1; then exit 1; fi
-          echo PAY459_CONTAINER_REMOVED
+          grep -x 'PAY582_OFFLINE_QA_OK=11' "$PAY_QA_WORK/result.log"
       - name: Remove private staging
         if: always()
         shell: bash

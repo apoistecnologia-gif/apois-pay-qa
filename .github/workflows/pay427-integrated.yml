@@ -1,4 +1,4 @@
-name: PAY584 notification reconciliation
+name: PAY585 autonomous monthly timers
 on:
   push:
     branches: ['qa/pay422-integrated-20261213']
@@ -13,8 +13,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - name: Pull pinned PostgreSQL 17.6
-        run: docker pull --quiet docker.io/library/postgres@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3 >/dev/null
       - name: Read only pinned private inputs
         shell: bash
         env:
@@ -22,7 +20,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          PINS_JSON = "{\"docs/review/pay462-install-dormant.sql\":\"091cfba165aa518d7140d05cb9dc3b1451c6825d\",\"lab/pay462-install-dormant-test.sql\":\"7766a73361333f39e304a5757be1a5841e86043b\",\"docs/review/pay477-standing-claim.sql\":\"1026e2c3aeb5b9de37f5e18db6e3e70c66e9bbe0\",\"docs/review/pay488-recovery-candidates.sql\":\"94bfaa0e41a44e00b9986b92f13771d1db0b2e97\",\"docs/review/pay489-renewal-contract.sql\":\"3cd7b37e918f6cc14ce25dcd725ef7a4ab1328e8\",\"docs/review/pay490-terminal-lookups.sql\":\"55eb99454b495397aa7b661a2d9a860774edc9ea\",\"docs/review/pay491-reissue-attempts.sql\":\"b854001216f54cc265059542b88cfe242b307610\",\"docs/review/pay494-notice-push-queue.sql\":\"fe8d820707194a275985a8ef0b9a6bee27e43bcb\",\"docs/review/pay496-driver-status.sql\":\"04e6fde84b60de38501e1fcdf6a312aea767112d\",\"docs/review/pay496-push-handoff.sql\":\"bd5e0ea3e5a7a5b96bfbcaf77279aa3d61d1bbc0\",\"docs/review/pay579-push-receipt-handoff.sql\":\"d9ff6f4876fdfc0587463003cb2e0b956c4a58ce\",\"lab/pay579-push-durable-test.sql\":\"e2e57cc7b2681ed29a624e75a6743635625fad7f\",\"docs/review/pay584-push-reconciliation.sql\":\"a1892e89b17897a75a31b62c04c2bfa726975c20\",\"lab/pay584-push-reconciliation-test.sql\":\"0f02d991ec248408de01180fc121195c530779d0\"}"
+          PINS_JSON = "{\"src/monthly-service.mjs\":\"d96fae13feefeda649a861ba89b353a64a3f7234\",\"deploy/systemd/apois-pay-monthly.service\":\"e2d650e89153371daa033fc47db13e3df53ca359\",\"deploy/systemd/apois-pay-monthly.socket\":\"038cf177ba677b69bb94c5559036b0a795b74193\",\"deploy/systemd/apois-pay-monthly-prepare.service\":\"134345c6d4dbe17d33b3b0ae1fa9b26ce5a1953d\",\"lab/pay585-autostart-systemd.py\":\"6aaeade34b4bb5e9c81cd0c6f9a9662b70c90582\"}"
           import base64, hashlib, json, os, pathlib, tempfile, urllib.request
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -59,41 +57,11 @@ jobs:
               print("PAY451_PRIVATE_INPUTS_FAILED")
               raise SystemExit(1) from None
           PY
-      - name: Install dormant candidate in isolated PG17
+      - name: Test synthetic systemd units and inherited socket with no traffic
         shell: bash
         run: |
           set -euo pipefail
-          umask 077
-          cd "$PAY_QA_WORK"
-          name="apois-pay459-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          docker run -d --rm --name "$name" --pull never --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user postgres --tmpfs /tmp:rw,nosuid,nodev,size=256m,mode=1777 -e PGHOST=/tmp/pay459/socket -e PGPORT=55440 -e PGUSER=qa --entrypoint /bin/sleep docker.io/library/postgres@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3 infinity >/dev/null
-          if ! tar -cf - docs/review/pay462-install-dormant.sql lab/pay462-install-dormant-test.sql docs/review/pay477-standing-claim.sql docs/review/pay488-recovery-candidates.sql docs/review/pay489-renewal-contract.sql docs/review/pay490-terminal-lookups.sql docs/review/pay491-reissue-attempts.sql docs/review/pay494-notice-push-queue.sql docs/review/pay496-driver-status.sql docs/review/pay496-push-handoff.sql docs/review/pay579-push-receipt-handoff.sql lab/pay579-push-durable-test.sql docs/review/pay584-push-reconciliation.sql lab/pay584-push-reconciliation-test.sql |
-            docker exec -i "$name" /bin/bash -eu -o pipefail -c '
-              umask 077
-              D=/tmp/pay459
-              mkdir -m 700 "$D"
-              tar --no-same-owner -xf - -C "$D"
-              sed "\$s/;\$//" "$D/docs/review/pay584-push-reconciliation.sql" > "$D/lab/pay584-query-gset.sql"
-              printf "%s\n" "\\gset" >> "$D/lab/pay584-query-gset.sql"
-              mkdir "$D/socket"
-              initdb -D "$D/data" --auth=trust --no-locale -U qa >"$D/init.log" 2>&1
-              pg_ctl -D "$D/data" -l "$D/pg.log" -o "-c listen_addresses= -k $D/socket -p 55440" -w start >"$D/start.log" 2>&1
-              psql -X -v ON_ERROR_STOP=1 -d postgres -v VERBOSITY=sqlstate -f "$D/lab/pay584-push-reconciliation-test.sql" >"$D/test.log" 2>&1
-              grep -qx PAY584_NOTIFICATION_RECONCILIATION_OK "$D/test.log"
-            ' >/dev/null 2>&1; then
-            echo PAY584_SQL_FAILED
-            docker exec "$name" /bin/bash -c 'grep -E "^psql:.*:[0-9]+: ERROR: +[A-Z0-9]{5}$" /tmp/pay459/test.log || true'
-            exit 1
-          fi
-          echo PAY584_NOTIFICATION_RECONCILIATION_OK
-      - name: Remove isolated PG container
-        if: always()
-        run: |
-          set -euo pipefail
-          name="apois-pay459-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          if docker container inspect "$name" >/dev/null 2>&1; then docker rm -f "$name" >/dev/null; fi
-          if docker container inspect "$name" >/dev/null 2>&1; then exit 1; fi
-          echo PAY459_CONTAINER_REMOVED
+          sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT /usr/bin/python3 -I "$PAY_QA_WORK/lab/pay585-autostart-systemd.py" "$PAY_QA_WORK"
       - name: Remove private staging
         if: always()
         shell: bash

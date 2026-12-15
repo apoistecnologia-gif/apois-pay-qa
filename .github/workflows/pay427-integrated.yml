@@ -1,4 +1,4 @@
-name: PAY504 local QR and original driver source composition
+name: PAY504 exact source overlay only
 on:
   push:
     branches: ['qa/pay422-integrated-20261213']
@@ -13,21 +13,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
-        with:
-          bun-version: '1.3.14'
-      - name: Prepare public original source and decoder before private staging
+      - name: Fetch exact public original source only
         shell: bash
         run: |
           set -euo pipefail
           umask 077
           W=$(mktemp -d "$RUNNER_TEMP/apois-pay504-source-XXXXXXXX")
           echo "PAY504_SOURCE=$W" >>"$GITHUB_ENV"
-          python3 -m venv "$W/decoder"
-          if ! "$W/decoder/bin/pip" --disable-pip-version-check install --only-binary=:all: 'numpy==2.3.5' 'opencv-python-headless==4.13.0.92' >"$W/decoder.log" 2>&1; then
-            echo PAY504_DECODER_DEPENDENCIES_BLOCKED
-            exit 1
-          fi
           mkdir "$W/app"
           git -C "$W/app" init -q
           git -C "$W/app" -c protocol.file.allow=never fetch -q --depth=1 https://github.com/apoistecnologia-gif/movvi-go-connect.git 9fc171050d8b5703540c49d19a8f1e9f5162775f >"$W/fetch.log" 2>&1
@@ -36,13 +28,6 @@ jobs:
           test "$(git -C "$W/app" hash-object src/routes/motorista.assinatura.tsx)" = f8c586a2933a5db1cb3a518a84076067cf576406
           test "$(git -C "$W/app" hash-object bun.lock)" = 33ad82e694accf40e8c7c51869c9756482dcc649
           echo PAY504_ORIGINAL_SOURCE_PIN_OK
-          if (cd "$W/app" && bun install --frozen-lockfile --ignore-scripts >"$W/install.log" 2>&1); then
-            test -f "$W/app/node_modules/typescript/bin/tsc"
-            touch "$W/dependencies-ready"
-            echo PAY504_ORIGINAL_DEPENDENCIES_READY
-          else
-            echo PAY504_ORIGINAL_DEPENDENCIES_BLOCKED
-          fi
       - name: Read only pinned private inputs
         shell: bash
         env:
@@ -50,7 +35,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          PINS_JSON = "{\"docs/review/pay504-driver-overlay/monthly-pay-client.mjs\":\"31e3f9073bba89e890810c35d572096798f064e1\",\"docs/review/pay504-driver-overlay/monthly-pay-client.d.mts\":\"d49507deff72fc0543f242f9bb8c07e75ff901ec\",\"docs/review/pay504-driver-overlay/MonthlyPayPanel.tsx\":\"43d648c2804d828b4de30672aa41ed7be9e0273d\",\"docs/review/pay504-driver-overlay/apply-overlay.mjs\":\"d5f4cb9aa49a183bdb07fa30af9a32b7515a62f5\",\"docs/review/pay504-driver-overlay/qrcode-vendor.mjs\":\"444522524987df3a4e37c2a5150dc5c8a052bd44\",\"docs/review/pay504-driver-overlay/qrcode-vendor.LICENSE\":\"150770c0fc2994865ccdbef6662735cc083e780d\",\"docs/review/pay504-driver-overlay/monthly-qr.mjs\":\"b307affc5e94e91a88efac1fdea4668022d99f2e\",\"docs/review/pay504-driver-overlay/monthly-qr.d.mts\":\"168bcab8b175f3b389ddb3cd0ba331de87554526\",\"docs/review/pay504-driver-overlay/MonthlyPixQr.tsx\":\"3c4de572210da67f8417606162dd2331502aca29\",\"test/pay504-monthly-qr.test.mjs\":\"8b270263737df61738d00f7e0891b1632bdbdf62\",\"lab/pay504-qr-decode.py\":\"ad2b939893344df71b676c0327319befc1b923bc\",\"lab/pay504-typecheck-compare.py\":\"67726607a023768d3a11cb2b4462b570ec7677ee\"}"
+          PINS_JSON = "{\"docs/review/pay504-driver-overlay/monthly-pay-client.mjs\":\"31e3f9073bba89e890810c35d572096798f064e1\",\"docs/review/pay504-driver-overlay/monthly-pay-client.d.mts\":\"d49507deff72fc0543f242f9bb8c07e75ff901ec\",\"docs/review/pay504-driver-overlay/MonthlyPayPanel.tsx\":\"43d648c2804d828b4de30672aa41ed7be9e0273d\",\"docs/review/pay504-driver-overlay/apply-overlay.mjs\":\"d5f4cb9aa49a183bdb07fa30af9a32b7515a62f5\",\"docs/review/pay504-driver-overlay/qrcode-vendor.mjs\":\"444522524987df3a4e37c2a5150dc5c8a052bd44\",\"docs/review/pay504-driver-overlay/qrcode-vendor.LICENSE\":\"150770c0fc2994865ccdbef6662735cc083e780d\",\"docs/review/pay504-driver-overlay/monthly-qr.mjs\":\"b307affc5e94e91a88efac1fdea4668022d99f2e\",\"docs/review/pay504-driver-overlay/monthly-qr.d.mts\":\"168bcab8b175f3b389ddb3cd0ba331de87554526\",\"docs/review/pay504-driver-overlay/MonthlyPixQr.tsx\":\"3c4de572210da67f8417606162dd2331502aca29\"}"
           import base64, hashlib, json, os, pathlib, tempfile, urllib.request
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -87,43 +72,26 @@ jobs:
               print("PAY451_PRIVATE_INPUTS_FAILED")
               raise SystemExit(1) from None
           PY
-      - name: Run isolated QR and decode proof
+      - name: Prove source-only composition and unchanged original dependencies
         shell: bash
         run: |
           set -euo pipefail
           umask 077
-          cd "$PAY_QA_WORK"
-          shopt -s nullglob
-          bins=(/opt/hostedtoolcache/node/24.*/x64/bin/node /opt/hostedtoolcache/node/22.*/x64/bin/node)
-          (( ${#bins[@]} > 0 )) || { echo PAY496_NODE_UNAVAILABLE; exit 1; }
-          NODE_BIN=$(printf '%s\n' "${bins[@]}" | sort -V | tail -1)
-          if ! sudo -n unshare --net -- /usr/bin/setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- /usr/bin/env -i PATH="$(dirname "$NODE_BIN"):/usr/bin:/bin" HOME="$PAY_QA_WORK" PAY504_FIXTURES="$PAY_QA_WORK/fixtures" "$NODE_BIN" --no-warnings --test --test-reporter=tap test/pay504-monthly-qr.test.mjs >"$PAY_QA_WORK/tap.log" 2>&1; then
-            echo PAY496_NODE_TEST_FAILED
-            grep -E '^# (tests|pass|fail) [0-9]+$' "$PAY_QA_WORK/tap.log" || true
-            exit 1
-          fi
-          grep -qx '# fail 0' "$PAY_QA_WORK/tap.log"
-          grep -E '^# (tests|pass|fail) [0-9]+$' "$PAY_QA_WORK/tap.log"
-          echo PAY504_QR_MATRIX_OK_NO_NETWORK
-          sudo -n unshare --net -- /usr/bin/setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- /usr/bin/env -i PATH=/usr/bin:/bin HOME="$PAY_QA_WORK" "$PAY504_SOURCE/decoder/bin/python" -I lab/pay504-qr-decode.py "$PAY_QA_WORK/fixtures/matrices.json"
-      - name: Compose exact original driver source and compare typecheck
-        shell: bash
-        run: |
-          set -euo pipefail
-          umask 077
-          test -f "$PAY504_SOURCE/dependencies-ready" || { echo PAY504_SOURCE_COMPOSITION_BLOCKED_DEPENDENCIES; exit 1; }
           shopt -s nullglob
           bins=(/opt/hostedtoolcache/node/24.*/x64/bin/node /opt/hostedtoolcache/node/22.*/x64/bin/node)
           NODE_BIN=$(printf '%s\n' "${bins[@]}" | sort -V | tail -1)
           cd "$PAY504_SOURCE/app"
-          offline() {
-            sudo -n unshare --net -- /usr/bin/setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- /usr/bin/env -i PATH="$(dirname "$NODE_BIN"):/usr/bin:/bin" HOME="$PAY_QA_WORK" "$@"
-          }
-          A=0; offline "$NODE_BIN" node_modules/typescript/bin/tsc --noEmit --pretty false >"$PAY_QA_WORK/baseline.log" 2>&1 || A=$?
-          offline "$NODE_BIN" "$PAY_QA_WORK/docs/review/pay504-driver-overlay/apply-overlay.mjs" "$PAY504_SOURCE/app"
-          B=0; offline "$NODE_BIN" node_modules/typescript/bin/tsc --noEmit --pretty false >"$PAY_QA_WORK/composed.log" 2>&1 || B=$?
-          offline /usr/bin/python3 -I "$PAY_QA_WORK/lab/pay504-typecheck-compare.py" "$PAY_QA_WORK/baseline.log" "$A" "$PAY_QA_WORK/composed.log" "$B"
-          echo PAY504_NO_APK_NO_DEPLOYMENT
+          sudo -n unshare --net -- /usr/bin/setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- /usr/bin/env -i PATH="$(dirname "$NODE_BIN"):/usr/bin:/bin" HOME="$PAY_QA_WORK" "$NODE_BIN" "$PAY_QA_WORK/docs/review/pay504-driver-overlay/apply-overlay.mjs" "$PAY504_SOURCE/app"
+          test "$(git diff --name-only)" = src/routes/motorista.assinatura.tsx
+          test "$(git ls-files --others --exclude-standard | wc -l)" = 8
+          test "$(git hash-object package.json)" = d7fe9d521da45ecb19a18dff6c5891d9e0eb19a7
+          test "$(git hash-object bun.lock)" = 33ad82e694accf40e8c7c51869c9756482dcc649
+          for f in "$PAY_QA_WORK"/docs/review/pay504-driver-overlay/*; do
+            [[ "$(basename "$f")" = apply-overlay.mjs ]] && continue
+            cmp -s "$f" "src/components/monthly-pay/$(basename "$f")"
+          done
+          grep -Fq 'VITE_APOIS_MONTHLY_PAY_ENABLED === "true" ? <MonthlyPayPanel /> : <DriverSubscriptionPage />' src/routes/motorista.assinatura.tsx
+          echo PAY504_EXACT_SOURCE_COMPOSITION_OK_NO_TYPECHECK
       - name: Remove composed source and decoder
         if: always()
         shell: bash

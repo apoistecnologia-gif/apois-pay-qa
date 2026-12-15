@@ -1,4 +1,4 @@
-name: PAY505 passenger consumer offline contract
+name: PAY557 private reconciliation PostgreSQL
 on:
   push:
     branches: ['qa/pay422-integrated-20261213']
@@ -13,6 +13,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
+      - name: Pull pinned PostgreSQL 17.6
+        run: docker pull --quiet docker.io/library/postgres@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3 >/dev/null
       - name: Read only pinned private inputs
         shell: bash
         env:
@@ -20,7 +22,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          PINS_JSON = "{\"lab/ride-direct-pix.mjs\":\"86aef4f218aba1324d4f48578c79280c4df375fc\",\"lab/ride-direct-pix-actor.mjs\":\"f657181f67e064ca932e94c9d47ca3c883c9befa\",\"lab/ride-direct-pix-validation.mjs\":\"229bd520b5d359429cd0e61c7c6a454a03dcae00\",\"lab/ride-pix-cancellation-preview.mjs\":\"36f00155e21cba3164c94b62776558cbea62afb6\",\"lab/ride-pix-exception-review.mjs\":\"4aa87d9887a29521c69157f321aa3210c9c8675b\",\"src/ride-pix-app-contract.mjs\":\"aa0f94f547a6f7096b58e6c48a255798d7122f68\",\"lab/direct-pix-compensation.mjs\":\"2c6b8ce22ac875c23f43881a710956dad2bca02d\",\"lab/direct-compensation-decisions.mjs\":\"4d1e75049634cf8ba6a8ce32a1e557b36f39ab81\",\"lab/direct-compensation-admin.mjs\":\"a866b8997a847800c8e7add21e41ffd0d367b55e\",\"lab/direct-compensation-audit.mjs\":\"3819da682f332c7a2595cfbda981ee2536ec995a\",\"lab/direct-compensation-policy.mjs\":\"adec365742b6bf1aade5547c3bdf566db946a401\",\"lab/direct-compensation-refund-review.mjs\":\"7d895f4ed7548223d26737e1743489ff87c25961\",\"lab/direct-compensation-protocol.mjs\":\"c289dfee831ea98ed1d651c19f8a19488a97ca4b\",\"docs/review/pay505-passenger-overlay/passenger-ride-pix-client.mjs\":\"0567ba7705523b09a6a9755f8b7aadff61616d79\",\"docs/review/pay505-passenger-overlay/passenger-ride-pix-client.d.mts\":\"6441a92288c75d0602edba586418acaed53d42a1\",\"docs/review/pay505-passenger-overlay/PassengerRidePixPanel.tsx\":\"6e4b7d75a9564994d8d2e781eee1e7ff5af4994e\",\"test/pay505-passenger-client.test.mjs\":\"0ea29b3e664ad6bc15989feeb1b900995e10925d\"}"
+          PINS_JSON = "{\"docs/review/pay462-install-dormant.sql\":\"091cfba165aa518d7140d05cb9dc3b1451c6825d\",\"lab/pay462-install-dormant-test.sql\":\"7766a73361333f39e304a5757be1a5841e86043b\",\"docs/review/pay477-standing-claim.sql\":\"1026e2c3aeb5b9de37f5e18db6e3e70c66e9bbe0\",\"docs/review/pay488-recovery-candidates.sql\":\"94bfaa0e41a44e00b9986b92f13771d1db0b2e97\",\"docs/review/pay489-renewal-contract.sql\":\"3cd7b37e918f6cc14ce25dcd725ef7a4ab1328e8\",\"docs/review/pay490-terminal-lookups.sql\":\"55eb99454b495397aa7b661a2d9a860774edc9ea\",\"docs/review/pay491-reissue-attempts.sql\":\"b854001216f54cc265059542b88cfe242b307610\",\"docs/review/pay494-notice-push-queue.sql\":\"fe8d820707194a275985a8ef0b9a6bee27e43bcb\",\"docs/review/pay496-driver-status.sql\":\"04e6fde84b60de38501e1fcdf6a312aea767112d\",\"docs/review/pay496-push-handoff.sql\":\"bd5e0ea3e5a7a5b96bfbcaf77279aa3d61d1bbc0\",\"docs/review/pay503-legacy-status.sql\":\"8a7c97cab0e0e649eb722f1e55f1ec5c48654712\",\"docs/review/pay556-bound-reconciliation.sql\":\"9dc3fa888fb6ef04574a0a26fdcf9482c32182f3\",\"lab/pay557-reconciliation-pg-test.sql\":\"f7e1100cb83238b0dfc2559ba3f0af9dbf814a08\"}"
           import base64, hashlib, json, os, pathlib, tempfile, urllib.request
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -57,28 +59,39 @@ jobs:
               print("PAY451_PRIVATE_INPUTS_FAILED")
               raise SystemExit(1) from None
           PY
-      - name: Verify new passenger consumer without network
+      - name: Install dormant candidate in isolated PG17
         shell: bash
         run: |
           set -euo pipefail
           umask 077
           cd "$PAY_QA_WORK"
-          shopt -s nullglob
-          bins=(/opt/hostedtoolcache/node/24.*/x64/bin/node /opt/hostedtoolcache/node/22.*/x64/bin/node)
-          (( ${#bins[@]} > 0 )) || { echo PAY495_NODE_UNAVAILABLE; exit 1; }
-          NODE_BIN=$(printf '%s\n' "${bins[@]}" | sort -V | tail -1)
-          if ! sudo -n unshare --net -- /bin/bash -eu -c '
-            test "$(/usr/sbin/ip -o link show | wc -l)" -eq 1
-            exec /usr/bin/setpriv --reuid="$1" --regid="$2" --clear-groups --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- /usr/bin/env -i PATH=/usr/bin:/bin HOME="$3" "$4" --no-warnings --test --test-reporter=tap test/pay505-passenger-client.test.mjs
-          ' _ "$(id -u)" "$(id -g)" "$PAY_QA_WORK" "$NODE_BIN" >"$PAY_QA_WORK/tap.log" 2>&1; then
-            echo PAY495_NODE_TEST_FAILED
-            grep -E '^# (tests|pass|fail) [0-9]+$' "$PAY_QA_WORK/tap.log" || true
+          name="apois-pay459-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          docker run -d --rm --name "$name" --pull never --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user postgres --tmpfs /tmp:rw,nosuid,nodev,size=256m,mode=1777 -e PGHOST=/tmp/pay459/socket -e PGPORT=55440 -e PGUSER=qa --entrypoint /bin/sleep docker.io/library/postgres@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3 infinity >/dev/null
+          if ! tar -cf - docs/review/pay462-install-dormant.sql lab/pay462-install-dormant-test.sql docs/review/pay477-standing-claim.sql docs/review/pay488-recovery-candidates.sql docs/review/pay489-renewal-contract.sql docs/review/pay490-terminal-lookups.sql docs/review/pay491-reissue-attempts.sql docs/review/pay494-notice-push-queue.sql docs/review/pay496-driver-status.sql docs/review/pay496-push-handoff.sql docs/review/pay503-legacy-status.sql docs/review/pay556-bound-reconciliation.sql lab/pay557-reconciliation-pg-test.sql |
+            docker exec -i "$name" /bin/bash -eu -o pipefail -c '
+              umask 077
+              D=/tmp/pay459
+              mkdir -m 700 "$D"
+              tar --no-same-owner -xf - -C "$D"
+              mkdir "$D/socket"
+              initdb -D "$D/data" --auth=trust --no-locale -U qa >"$D/init.log" 2>&1
+              pg_ctl -D "$D/data" -l "$D/pg.log" -o "-c listen_addresses= -k $D/socket -p 55440" -w start >"$D/start.log" 2>&1
+              psql -X -v ON_ERROR_STOP=1 -d postgres -v VERBOSITY=sqlstate -f "$D/lab/pay557-reconciliation-pg-test.sql" >"$D/test.log" 2>&1
+              grep -qx PAY557_PRIVATE_RECONCILIATION_SQL_OK "$D/test.log"
+            ' >/dev/null 2>&1; then
+            echo PAY557_SQL_FAILED
+            docker exec "$name" /bin/bash -c 'grep -E "^psql:.*:[0-9]+: ERROR: +[A-Z0-9]{5}$" /tmp/pay459/test.log || true'
             exit 1
           fi
-          grep -qx '# fail 0' "$PAY_QA_WORK/tap.log"
-          grep -qx '# pass 2' "$PAY_QA_WORK/tap.log"
-          grep -E '^# (tests|pass|fail) [0-9]+$' "$PAY_QA_WORK/tap.log"
-          echo PAY505_PASSENGER_CONSUMER_OK_NO_NETWORK
+          echo PAY557_PRIVATE_RECONCILIATION_SQL_OK
+      - name: Remove isolated PG container
+        if: always()
+        run: |
+          set -euo pipefail
+          name="apois-pay459-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          if docker container inspect "$name" >/dev/null 2>&1; then docker rm -f "$name" >/dev/null; fi
+          if docker container inspect "$name" >/dev/null 2>&1; then exit 1; fi
+          echo PAY459_CONTAINER_REMOVED
       - name: Remove private staging
         if: always()
         shell: bash

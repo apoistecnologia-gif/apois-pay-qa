@@ -68,17 +68,7 @@ jobs:
           (( ${#bins[@]} > 0 )) || { echo PAY558_NODE_UNAVAILABLE; exit 1; }
           NODE_BIN=$(printf '%s\n' "${bins[@]}" | sort -V | tail -1)
           if ! sudo -n unshare --net -- /usr/bin/setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- /usr/bin/env -i PATH="$(dirname "$NODE_BIN"):/usr/bin:/bin" HOME="$PAY_QA_WORK" "$NODE_BIN" --no-warnings --test --test-reporter=tap lab/pay558-directional-authority.test.mjs >"$PAY_QA_WORK/tap.log" 2>&1; then
-            grep -E '^# (tests|pass|fail) [0-9]+      - name: Remove private staging
-        if: always()
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ -n "${PAY_QA_WORK:-}" ]]; then
-            case "$PAY_QA_WORK" in "$RUNNER_TEMP"/apois-pay451-*) rm -rf -- "$PAY_QA_WORK" ;; *) exit 1 ;; esac
-            test ! -e "$PAY_QA_WORK"
-          fi
-          echo PAY451_PRIVATE_STAGING_REMOVED
- "$PAY_QA_WORK/tap.log" || true
+            grep -E '^# (tests|pass|fail) [0-9]+$' "$PAY_QA_WORK/tap.log" || true
             echo PAY558_TEST_FAILED
             exit 1
           fi

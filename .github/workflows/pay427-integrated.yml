@@ -1,4 +1,4 @@
-name: PAY593 grouped dormant observer guards
+name: PAY594 offline activation signer
 on:
   push:
     branches: ['qa/pay422-integrated-20261213']
@@ -20,7 +20,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          PINS_JSON = "{\"pay593.py\":\"3bc12f36fdbe9710b67704367836eea740eecbd9\",\"pay593-test.py\":\"863cb5ea29147790611dd228e4988b07d95d713c\",\"pay577.py\":\"f85e0f48e59b21747ea7b4ce73f774e37ed5c923\",\"pay586.py\":\"172eeb4c37ec18f71ce48b41e36dd04665c86ec9\",\"pay582.py\":\"f9248179c3045091553348fa062fe779297366ab\",\"pay580.py\":\"a2acad2159cd985d86781c045108a74b6d34deaf\",\"pay592.py\":\"a9f1e869bdca5060c4473dc58e58bdfc89525755\",\"pay510.py\":\"55677f6b2c00f548a5e24c82db40e5f08181b1ab\"}"
+          PINS_JSON = "{\"pay594.mjs\":\"f1f5e2f814efcbd8b8a8b168eca54f3a6704110a\"}"
           import base64, hashlib, json, os, pathlib, tempfile, urllib.request
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -57,18 +57,16 @@ jobs:
               print("PAY451_PRIVATE_INPUTS_FAILED")
               raise SystemExit(1) from None
           PY
-      - name: Test grouped observation in isolated namespace
+      - name: Verify new signer only in isolated namespace
         shell: bash
         run: |
           set -euo pipefail
-          umask 077
-          if ! sudo -n unshare --net -- /usr/bin/setpriv --reuid="$(id -u)" --regid="$(id -g)" --clear-groups --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- /usr/bin/env -i PATH=/usr/bin:/bin HOME="$PAY_QA_WORK" /usr/bin/python3 -I -B "$PAY_QA_WORK/pay593-test.py" "$PAY_QA_WORK" > "$PAY_QA_WORK/qa.log" 2>&1; then
-            grep -E '^FAIL: test_[a-z_]+|^ERROR: test_[a-z_]+|^Ran [0-9]+ tests?|^FAILED' "$PAY_QA_WORK/qa.log" || true
-            echo PAY593_QA_FAILED
-            exit 1
-          fi
-          grep -E '^Ran [0-9]+ tests?|^OK$|^PAY593_GROUPED_OBSERVER_QA_OK=[0-9]+$' "$PAY_QA_WORK/qa.log"
-          grep -qx PAY593_GROUPED_OBSERVER_QA_OK=5 "$PAY_QA_WORK/qa.log"
+          shopt -s nullglob
+          bins=(/opt/hostedtoolcache/node/24.*/x64/bin/node)
+          (( ${#bins[@]} > 0 ))
+          NODE_BIN=$(printf '%s\n' "${bins[@]}" | sort -V | tail -1)
+          sudo -n unshare --net -- /usr/bin/setpriv --reuid="$(id -u)" --regid="$(id -g)" --clear-groups --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- /usr/bin/env -i PATH=/usr/bin:/bin HOME="$PAY_QA_WORK" "$NODE_BIN" --check "$PAY_QA_WORK/pay594.mjs"
+          sudo -n unshare --net -- /usr/bin/setpriv --reuid="$(id -u)" --regid="$(id -g)" --clear-groups --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- /usr/bin/env -i PATH=/usr/bin:/bin HOME="$PAY_QA_WORK" "$NODE_BIN" "$PAY_QA_WORK/pay594.mjs" --self-test
       - name: Remove private staging
         if: always()
         shell: bash

@@ -1,4 +1,4 @@
-name: PAY503 legacy status and Android CORS
+name: PAY504 local QR and original driver source composition
 on:
   push:
     branches: ['qa/pay422-integrated-20261213']
@@ -13,8 +13,36 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - name: Pull pinned PostgreSQL 17.6
-        run: docker pull --quiet docker.io/library/postgres@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3 >/dev/null
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: '1.3.14'
+      - name: Prepare public original source and decoder before private staging
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          W=$(mktemp -d "$RUNNER_TEMP/apois-pay504-source-XXXXXXXX")
+          echo "PAY504_SOURCE=$W" >>"$GITHUB_ENV"
+          python3 -m venv "$W/decoder"
+          if ! "$W/decoder/bin/pip" --disable-pip-version-check install --only-binary=:all: 'numpy==2.3.5' 'opencv-python-headless==4.13.0.92' >"$W/decoder.log" 2>&1; then
+            echo PAY504_DECODER_DEPENDENCIES_BLOCKED
+            exit 1
+          fi
+          mkdir "$W/app"
+          git -C "$W/app" init -q
+          git -C "$W/app" -c protocol.file.allow=never fetch -q --depth=1 https://github.com/apoistecnologia-gif/movvi-go-connect.git 9fc171050d8b5703540c49d19a8f1e9f5162775f >"$W/fetch.log" 2>&1
+          git -C "$W/app" checkout -q --detach FETCH_HEAD
+          test "$(git -C "$W/app" rev-parse HEAD)" = 9fc171050d8b5703540c49d19a8f1e9f5162775f
+          test "$(git -C "$W/app" hash-object src/routes/motorista.assinatura.tsx)" = f8c586a2933a5db1cb3a518a84076067cf576406
+          test "$(git -C "$W/app" hash-object bun.lock)" = 33ad82e694accf40e8c7c51869c9756482dcc649
+          echo PAY504_ORIGINAL_SOURCE_PIN_OK
+          if (cd "$W/app" && bun install --frozen-lockfile --ignore-scripts >"$W/install.log" 2>&1); then
+            test -f "$W/app/node_modules/typescript/bin/tsc"
+            touch "$W/dependencies-ready"
+            echo PAY504_ORIGINAL_DEPENDENCIES_READY
+          else
+            echo PAY504_ORIGINAL_DEPENDENCIES_BLOCKED
+          fi
       - name: Read only pinned private inputs
         shell: bash
         env:
@@ -22,7 +50,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          PINS_JSON = "{\"src/monthly-notice-channels.mjs\":\"e56bae7fd799e074e8dd970a0f6ee7595d40a28e\",\"src/monthly-notice-identity.mjs\":\"5f7605b492cea11692f901b8b43d1e86b7758cef\",\"src/monthly-pix-contract.mjs\":\"07f4618de4cc99d7270a08842e334901c8e8133f\",\"src/monthly-pix-reservation.mjs\":\"a1de30a7633ee1c2c5da8782f682cf433910355c\",\"src/monthly-plan-catalog.mjs\":\"486fe25949f889fca86ba17165ed4b98cf34b794\",\"src/monthly-renewal-clock.mjs\":\"923265fbf5915309b2e2945850513b8386e03122\",\"src/security.mjs\":\"f8631da13fa2bf2e272b61a1efb468f32d85ad47\",\"src/split.mjs\":\"b786c209c589ede3c816613f1cd7ec5b46ea4ba1\",\"src/mercadopago-orders-contract.mjs\":\"1453678404f0fccffbcea952adb88670685e987b\",\"src/mercadopago-reserved-monthly.mjs\":\"1d8d17fbc24ff9350c39b7cf0fe40dde445f18ed\",\"src/private-proof-orders-capture.mjs\":\"7d911d2df8bccdce6bc1d1cd573004695973074e\",\"src/private-proof-issuance-custody.mjs\":\"3d3f229072deb343692b6b18bebd2179b94cd709\",\"src/private-proof-executor-supervisor.mjs\":\"2fa1383484c25e2a076da0ae0821dc17f3637e27\",\"src/private-proof-executor-host-admission.mjs\":\"9a3c8692f6733fb20985bf7196c264e14c971478\",\"src/private-proof-native-orders-read.mjs\":\"77d290297b2f00017887bae389f3125095f6596e\",\"src/private-proof-executor-process-check.mjs\":\"0eba1012d443bac3173b4807f4937721b89e7a95\",\"src/private-proof-lookup-custody.mjs\":\"419b98a2cb1bb8c115c2c14535fcacb934f984a7\",\"src/private-proof-administrative-coordinator.mjs\":\"a4adf73ec43a0bf2ce07e7bc186b145ea16f3bca\",\"src/private-proof-custody-admission.mjs\":\"5118297817bb1b0c6c27e608bc3da25b184f24f0\",\"src/private-proof-executor-boundary.mjs\":\"cbbff23c430001cd81ab81ef691ba477cc56deeb\",\"src/private-proof-evidence-attestation.mjs\":\"22d832be263b8f46cf9d3234c2ca94a2b0e8747c\",\"src/private-proof-issuance-host-policy.mjs\":\"9c338de2c813850edb685b77d6fdc0feaced6070\",\"src/private-proof-release-report-preview.mjs\":\"8abf6b74c5d20481c33a9a1aa1c2ac7355ef623d\",\"src/private-proof-reconciliation-preview.mjs\":\"66034f0352bcee9f56a23ee356e8c6685ba62441\",\"src/private-proof-empty-snapshot.mjs\":\"0fe3d8293bd776c1737020d959d77a8d327138c3\",\"src/monthly-native-admission.mjs\":\"831b4b8c6876abed2d7b59c9268d5fb38f56d38c\",\"src/monthly-native-pg.mjs\":\"d5b9dd7cc9e09f91f6d98d48369900c5ea255c88\",\"src/private-proof-executor-worker.mjs\":\"5921e909d0377a47b375ff97b749a779b2be9172\",\"src/monthly-operational-host.mjs\":\"39cc10c42aebbfdd4d1a3195f1a565f49821aad4\",\"src/mercadopago-production-signal-verifier.mjs\":\"3d4c4cc3dac2893eccbedd36cf1dc143f0013a45\",\"src/mercadopago-orders-webhook.mjs\":\"8241acb13c1ad16d53e13b4d71445c5505e0a6cf\",\"src/mercadopago-webhook-inbox.mjs\":\"5d6a27eb9a96534345023c14ece55f0153b0e95c\",\"src/monthly-official-pg.mjs\":\"8c5b7f59a86f6c1cf154b6cd0b0c7969be2a2a3c\",\"package.json\":\"68534583778a64790c410511742bbdc3987f5338\",\"package-lock.json\":\"ec8732d60d7d4c07828404d319ae85061099920c\",\"src/monthly-admission-worker.mjs\":\"d91f5d554fc2a05445beefc1de70cf760d9a9cc9\",\"src/monthly-service.mjs\":\"d96fae13feefeda649a861ba89b353a64a3f7234\",\"scripts/pay500-credential-vault.mjs\":\"c2eb8f1e6106f095fe28381ecdc9d67485d321b0\",\"scripts/pay493-monthly-network.py\":\"04cd0d870c2b947cb4e3c9b670669d0e1ec1ab61\",\"scripts/pay500-boot.mjs\":\"561969adaa38039be580b0db7930679544c4435e\",\"deploy/systemd/apois-pay-monthly-prepare.service\":\"134345c6d4dbe17d33b3b0ae1fa9b26ce5a1953d\",\"deploy/systemd/apois-pay-monthly.socket\":\"038cf177ba677b69bb94c5559036b0a795b74193\",\"deploy/systemd/apois-pay-monthly.service\":\"e2d650e89153371daa033fc47db13e3df53ca359\",\"src/monthly-push-sender.mjs\":\"f8d8da0948467368ddc6f0888f839b2323483b87\",\"src/monthly-push-bridge-contract.mjs\":\"5850436d9a481148dafb04aa59669f29911dd899\",\"src/monthly-cors.mjs\":\"09ec0c2d044a4ff5098dd5e39f4ca8594c2605f2\",\"docs/review/pay462-install-dormant.sql\":\"091cfba165aa518d7140d05cb9dc3b1451c6825d\",\"lab/pay462-install-dormant-test.sql\":\"7766a73361333f39e304a5757be1a5841e86043b\",\"docs/review/pay477-standing-claim.sql\":\"1026e2c3aeb5b9de37f5e18db6e3e70c66e9bbe0\",\"docs/review/pay488-recovery-candidates.sql\":\"94bfaa0e41a44e00b9986b92f13771d1db0b2e97\",\"docs/review/pay489-renewal-contract.sql\":\"3cd7b37e918f6cc14ce25dcd725ef7a4ab1328e8\",\"docs/review/pay490-terminal-lookups.sql\":\"55eb99454b495397aa7b661a2d9a860774edc9ea\",\"docs/review/pay491-reissue-attempts.sql\":\"b854001216f54cc265059542b88cfe242b307610\",\"docs/review/pay494-notice-push-queue.sql\":\"fe8d820707194a275985a8ef0b9a6bee27e43bcb\",\"docs/review/pay496-driver-status.sql\":\"04e6fde84b60de38501e1fcdf6a312aea767112d\",\"docs/review/pay503-legacy-status.sql\":\"8a7c97cab0e0e649eb722f1e55f1ec5c48654712\",\"lab/pay503-legacy-status-test.sql\":\"9be4b5d8ed574cf84fd0acfe80636c90781b0f54\",\"test/pay503-legacy-cors.test.mjs\":\"9690b9d1334ca6a4e445978893212e9a3fc06625\",\"docs/review/pay503-driver-overlay/monthly-pay-client.mjs\":\"31e3f9073bba89e890810c35d572096798f064e1\",\"docs/review/pay503-driver-overlay/monthly-pay-client.d.mts\":\"d49507deff72fc0543f242f9bb8c07e75ff901ec\",\"docs/review/pay503-driver-overlay/MonthlyPayPanel.tsx\":\"7439816a2d2164cb8a0fb4e203eab8f3bacbbbf9\",\"docs/review/pay503-driver-overlay/apply-overlay.mjs\":\"fd25d7afd002791f83e62792eeec1f8b03f1d387\",\"scripts/pay503-upgrade-dormant.py\":\"8bf46978ffb29b199c64d135928f38af5a050a11\"}"
+          PINS_JSON = "{\"docs/review/pay504-driver-overlay/monthly-pay-client.mjs\":\"31e3f9073bba89e890810c35d572096798f064e1\",\"docs/review/pay504-driver-overlay/monthly-pay-client.d.mts\":\"d49507deff72fc0543f242f9bb8c07e75ff901ec\",\"docs/review/pay504-driver-overlay/MonthlyPayPanel.tsx\":\"43d648c2804d828b4de30672aa41ed7be9e0273d\",\"docs/review/pay504-driver-overlay/apply-overlay.mjs\":\"d5f4cb9aa49a183bdb07fa30af9a32b7515a62f5\",\"docs/review/pay504-driver-overlay/qrcode-vendor.mjs\":\"444522524987df3a4e37c2a5150dc5c8a052bd44\",\"docs/review/pay504-driver-overlay/qrcode-vendor.LICENSE\":\"150770c0fc2994865ccdbef6662735cc083e780d\",\"docs/review/pay504-driver-overlay/monthly-qr.mjs\":\"b307affc5e94e91a88efac1fdea4668022d99f2e\",\"docs/review/pay504-driver-overlay/monthly-qr.d.mts\":\"168bcab8b175f3b389ddb3cd0ba331de87554526\",\"docs/review/pay504-driver-overlay/MonthlyPixQr.tsx\":\"3c4de572210da67f8417606162dd2331502aca29\",\"test/pay504-monthly-qr.test.mjs\":\"8b270263737df61738d00f7e0891b1632bdbdf62\",\"lab/pay504-qr-decode.py\":\"ad2b939893344df71b676c0327319befc1b923bc\",\"lab/pay504-typecheck-compare.py\":\"67726607a023768d3a11cb2b4462b570ec7677ee\"}"
           import base64, hashlib, json, os, pathlib, tempfile, urllib.request
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -59,7 +87,7 @@ jobs:
               print("PAY451_PRIVATE_INPUTS_FAILED")
               raise SystemExit(1) from None
           PY
-      - name: Run isolated monthly regression suite
+      - name: Run isolated QR and decode proof
         shell: bash
         run: |
           set -euo pipefail
@@ -69,53 +97,43 @@ jobs:
           bins=(/opt/hostedtoolcache/node/24.*/x64/bin/node /opt/hostedtoolcache/node/22.*/x64/bin/node)
           (( ${#bins[@]} > 0 )) || { echo PAY496_NODE_UNAVAILABLE; exit 1; }
           NODE_BIN=$(printf '%s\n' "${bins[@]}" | sort -V | tail -1)
-          if ! sudo -n unshare --net -- /usr/bin/setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- /usr/bin/env -i PATH="$(dirname "$NODE_BIN"):/usr/bin:/bin" HOME="$PAY_QA_WORK" "$NODE_BIN" --no-warnings --test --test-reporter=tap test/pay503-legacy-cors.test.mjs >"$PAY_QA_WORK/tap.log" 2>&1; then
+          if ! sudo -n unshare --net -- /usr/bin/setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- /usr/bin/env -i PATH="$(dirname "$NODE_BIN"):/usr/bin:/bin" HOME="$PAY_QA_WORK" PAY504_FIXTURES="$PAY_QA_WORK/fixtures" "$NODE_BIN" --no-warnings --test --test-reporter=tap test/pay504-monthly-qr.test.mjs >"$PAY_QA_WORK/tap.log" 2>&1; then
             echo PAY496_NODE_TEST_FAILED
             grep -E '^# (tests|pass|fail) [0-9]+$' "$PAY_QA_WORK/tap.log" || true
             exit 1
           fi
           grep -qx '# fail 0' "$PAY_QA_WORK/tap.log"
           grep -E '^# (tests|pass|fail) [0-9]+$' "$PAY_QA_WORK/tap.log"
-          echo PAY503_LEGACY_CORS_OK_NO_NETWORK
-      - name: Verify consolidated dormant release pins and manifest
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd "$PAY_QA_WORK"
-          python3 -I scripts/pay503-upgrade-dormant.py --verify "$PAY_QA_WORK"
-      - name: Install dormant candidate in isolated PG17
+          echo PAY504_QR_MATRIX_OK_NO_NETWORK
+          sudo -n unshare --net -- /usr/bin/setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- /usr/bin/env -i PATH=/usr/bin:/bin HOME="$PAY_QA_WORK" "$PAY504_SOURCE/decoder/bin/python" -I lab/pay504-qr-decode.py "$PAY_QA_WORK/fixtures/matrices.json"
+      - name: Compose exact original driver source and compare typecheck
         shell: bash
         run: |
           set -euo pipefail
           umask 077
-          cd "$PAY_QA_WORK"
-          name="apois-pay459-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          docker run -d --rm --name "$name" --pull never --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user postgres --tmpfs /tmp:rw,nosuid,nodev,size=256m,mode=1777 -e PGHOST=/tmp/pay459/socket -e PGPORT=55440 -e PGUSER=qa --entrypoint /bin/sleep docker.io/library/postgres@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3 infinity >/dev/null
-          if ! tar -cf - docs/review/pay462-install-dormant.sql lab/pay462-install-dormant-test.sql docs/review/pay477-standing-claim.sql docs/review/pay488-recovery-candidates.sql docs/review/pay489-renewal-contract.sql docs/review/pay490-terminal-lookups.sql docs/review/pay491-reissue-attempts.sql docs/review/pay494-notice-push-queue.sql docs/review/pay496-driver-status.sql docs/review/pay503-legacy-status.sql lab/pay503-legacy-status-test.sql |
-            docker exec -i "$name" /bin/bash -eu -o pipefail -c '
-              umask 077
-              D=/tmp/pay459
-              mkdir -m 700 "$D"
-              tar --no-same-owner -xf - -C "$D"
-              mkdir "$D/socket"
-              initdb -D "$D/data" --auth=trust --no-locale -U qa >"$D/init.log" 2>&1
-              pg_ctl -D "$D/data" -l "$D/pg.log" -o "-c listen_addresses= -k $D/socket -p 55440" -w start >"$D/start.log" 2>&1
-              psql -X -v ON_ERROR_STOP=1 -d postgres -v VERBOSITY=sqlstate -f "$D/lab/pay503-legacy-status-test.sql" >"$D/test.log" 2>&1
-              grep -qx PAY503_LEGACY_SQL_OK "$D/test.log"
-            ' >/dev/null 2>&1; then
-            echo PAY496_SQL_FAILED
-            docker exec "$name" /bin/bash -c 'grep -E "^psql:.*:[0-9]+: ERROR: +[A-Z0-9]{5}$" /tmp/pay459/test.log || true'
-            exit 1
-          fi
-          echo PAY503_LEGACY_SQL_OK
-      - name: Remove isolated PG container
+          test -f "$PAY504_SOURCE/dependencies-ready" || { echo PAY504_SOURCE_COMPOSITION_BLOCKED_DEPENDENCIES; exit 1; }
+          shopt -s nullglob
+          bins=(/opt/hostedtoolcache/node/24.*/x64/bin/node /opt/hostedtoolcache/node/22.*/x64/bin/node)
+          NODE_BIN=$(printf '%s\n' "${bins[@]}" | sort -V | tail -1)
+          cd "$PAY504_SOURCE/app"
+          offline() {
+            sudo -n unshare --net -- /usr/bin/setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- /usr/bin/env -i PATH="$(dirname "$NODE_BIN"):/usr/bin:/bin" HOME="$PAY_QA_WORK" "$@"
+          }
+          A=0; offline "$NODE_BIN" node_modules/typescript/bin/tsc --noEmit --pretty false >"$PAY_QA_WORK/baseline.log" 2>&1 || A=$?
+          offline "$NODE_BIN" "$PAY_QA_WORK/docs/review/pay504-driver-overlay/apply-overlay.mjs" "$PAY504_SOURCE/app"
+          B=0; offline "$NODE_BIN" node_modules/typescript/bin/tsc --noEmit --pretty false >"$PAY_QA_WORK/composed.log" 2>&1 || B=$?
+          offline /usr/bin/python3 -I "$PAY_QA_WORK/lab/pay504-typecheck-compare.py" "$PAY_QA_WORK/baseline.log" "$A" "$PAY_QA_WORK/composed.log" "$B"
+          echo PAY504_NO_APK_NO_DEPLOYMENT
+      - name: Remove composed source and decoder
         if: always()
+        shell: bash
         run: |
           set -euo pipefail
-          name="apois-pay459-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          if docker container inspect "$name" >/dev/null 2>&1; then docker rm -f "$name" >/dev/null; fi
-          if docker container inspect "$name" >/dev/null 2>&1; then exit 1; fi
-          echo PAY459_CONTAINER_REMOVED
+          if [[ -n "${PAY504_SOURCE:-}" ]]; then
+            case "$PAY504_SOURCE" in "$RUNNER_TEMP"/apois-pay504-source-*) rm -rf -- "$PAY504_SOURCE" ;; *) exit 1 ;; esac
+            test ! -e "$PAY504_SOURCE"
+          fi
+          echo PAY504_SOURCE_STAGING_REMOVED
       - name: Remove private staging
         if: always()
         shell: bash

@@ -1,4 +1,4 @@
-name: PAY590 dormant driver overlay handoff
+name: PAY592 isolated HTTPS routing contract
 on:
   push:
     branches: ['qa/pay422-integrated-20261213']
@@ -20,7 +20,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          PINS_JSON = "{\"docs/review/pay504-driver-overlay/monthly-pay-client.mjs\":\"31e3f9073bba89e890810c35d572096798f064e1\",\"docs/review/pay504-driver-overlay/monthly-pay-client.d.mts\":\"d49507deff72fc0543f242f9bb8c07e75ff901ec\",\"docs/review/pay504-driver-overlay/MonthlyPayPanel.tsx\":\"43d648c2804d828b4de30672aa41ed7be9e0273d\",\"docs/review/pay504-driver-overlay/apply-overlay.mjs\":\"d5f4cb9aa49a183bdb07fa30af9a32b7515a62f5\",\"docs/review/pay504-driver-overlay/qrcode-vendor.mjs\":\"444522524987df3a4e37c2a5150dc5c8a052bd44\",\"docs/review/pay504-driver-overlay/qrcode-vendor.LICENSE\":\"150770c0fc2994865ccdbef6662735cc083e780d\",\"docs/review/pay504-driver-overlay/monthly-qr.mjs\":\"b307affc5e94e91a88efac1fdea4668022d99f2e\",\"docs/review/pay504-driver-overlay/monthly-qr.d.mts\":\"168bcab8b175f3b389ddb3cd0ba331de87554526\",\"docs/review/pay504-driver-overlay/MonthlyPixQr.tsx\":\"3c4de572210da67f8417606162dd2331502aca29\",\"docs/review/pay504-driver-overlay/prepare-pay590-driver-overlay.mjs\":\"39f5ced740a0366ec96abb6dca193d8a34f07a57\",\"test/pay590-driver-overlay-handoff.test.mjs\":\"f4067a61bb458ea67cefed765212dd77501b5cf2\"}"
+          PINS_JSON = "{\"deploy/nginx/pay592-monthly-route-candidate.py\":\"a9f1e869bdca5060c4473dc58e58bdfc89525755\",\"scripts/pay510-install-closed-webhook.py\":\"55677f6b2c00f548a5e24c82db40e5f08181b1ab\",\"src/monthly-cors.mjs\":\"09ec0c2d044a4ff5098dd5e39f4ca8594c2605f2\",\"lab/pay592-nginx-route-test.py\":\"3f473571497d0f6e286dbad21bd3df1987d94d51\"}"
           import base64, hashlib, json, os, pathlib, tempfile, urllib.request
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -57,40 +57,40 @@ jobs:
               print("PAY451_PRIVATE_INPUTS_FAILED")
               raise SystemExit(1) from None
           PY
-      - name: Retrieve exact public historical route without credentials
+      - name: Locate disposable runner nginx
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v nginx >/dev/null; then
+            sudo apt-get update -qq > /dev/null
+            version=$(apt-cache policy nginx | awk '/Candidate:/ {print $2}')
+            test -n "$version" && test "$version" != '(none)'
+            sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "nginx=$version" >/dev/null
+          fi
+          test -x /usr/sbin/nginx
+          nginx -v
+      - name: Test exact configuration in loopback only namespace
         shell: bash
         run: |
           set -euo pipefail
           umask 077
-          python3 - <<'PY'
-          import urllib.request, hashlib, pathlib, os
-          url="https://raw.githubusercontent.com/apoistecnologia-gif/movvi-go-connect/9fc171050d8b5703540c49d19a8f1e9f5162775f/src/routes/motorista.assinatura.tsx"
-          with urllib.request.urlopen(url,timeout=30) as r:
-              b=r.read(1048577)
-          assert len(b)<=1048576 and hashlib.sha1(b"blob "+str(len(b)).encode()+b"\0"+b).hexdigest()=="f8c586a2933a5db1cb3a518a84076067cf576406"
-          p=pathlib.Path(os.environ["PAY_QA_WORK"])/"original-route.tsx"
-          p.write_bytes(b);p.chmod(0o400)
-          print("PAY590_PUBLIC_ROUTE_PIN_OK")
-          PY
-      - name: Verify dormant handoff with network isolated
-        shell: bash
-        run: |
-          set -euo pipefail
-          umask 077
-          cd "$PAY_QA_WORK"
           shopt -s nullglob
           bins=(/opt/hostedtoolcache/node/24.*/x64/bin/node)
           (( ${#bins[@]} > 0 ))
           NODE_BIN=$(printf '%s\n' "${bins[@]}" | sort -V | tail -1)
-          if ! sudo -n unshare --net -- /usr/bin/setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- /usr/bin/env -i PATH=/usr/bin:/bin HOME="$PAY_QA_WORK" PAY590_ORIGINAL_ROUTE="$PAY_QA_WORK/original-route.tsx" "$NODE_BIN" --test --test-reporter=tap test/pay590-driver-overlay-handoff.test.mjs > "$PAY_QA_WORK/tap.log" 2>&1; then
-            echo PAY590_HANDOFF_QA_FAILED
-            grep -E '^# (tests|pass|fail|skipped) [0-9]+$' "$PAY_QA_WORK/tap.log" || true
+          cd "$PAY_QA_WORK"
+          if ! sudo -n unshare --net -- /bin/bash -eu -c '
+            /usr/sbin/ip link set lo up
+            test "$(/usr/sbin/ip -o link show | wc -l)" -eq 1
+            exec /usr/bin/setpriv --reuid="$1" --regid="$2" --clear-groups --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- /usr/bin/env -i PATH=/usr/bin:/bin HOME="$3" /usr/bin/python3 -I -B "$3/lab/pay592-nginx-route-test.py" "$4" /usr/sbin/nginx
+          ' _ "$(id -u)" "$(id -g)" "$PAY_QA_WORK" "$NODE_BIN" > "$PAY_QA_WORK/qa.log" 2>&1; then
+            grep -E '^PAY592_[A-Z_]+$' "$PAY_QA_WORK/qa.log" || true
+            grep -E '^AssertionError(: [a-zA-Z _]+)?$|^  File ".*pay592-nginx-route-test.py", line [0-9]+,' "$PAY_QA_WORK/qa.log" | sed -E 's@^  File ".*", line ([0-9]+),.*@PAY592_FAILURE_LINE=\1@' || true
+            echo PAY592_QA_FAILED
             exit 1
           fi
-          grep -qx '# pass 5' "$PAY_QA_WORK/tap.log"
-          grep -qx '# fail 0' "$PAY_QA_WORK/tap.log"
-          grep -E '^# (tests|pass|fail|skipped) [0-9]+$' "$PAY_QA_WORK/tap.log"
-          echo PAY590_DORMANT_HANDOFF_QA_OK
+          grep -E '^PAY592_[A-Z_]+$' "$PAY_QA_WORK/qa.log"
+          grep -qx PAY592_DISPOSABLE_TLS_PROXY_QA_OK_NO_FINANCIAL_OPERATION "$PAY_QA_WORK/qa.log"
       - name: Remove private staging
         if: always()
         shell: bash

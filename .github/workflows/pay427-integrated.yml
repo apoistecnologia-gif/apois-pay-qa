@@ -22,7 +22,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          PINS_JSON = "{\"docs/review/pay462-install-dormant.sql\":\"091cfba165aa518d7140d05cb9dc3b1451c6825d\",\"lab/pay462-install-dormant-test.sql\":\"7766a73361333f39e304a5757be1a5841e86043b\",\"docs/review/pay556-bound-reconciliation.sql\":\"9dc3fa888fb6ef04574a0a26fdcf9482c32182f3\",\"docs/review/pay581-reconciliation-login.sql\":\"faf8c382226783485d30ca692e9ab889c064c9c4\",\"lab/pay581-reconciliation-login-test.sql\":\"4e52379c5440424295ace76abd75c3285b0d1569\"}"
+          PINS_JSON = "{\"docs/review/pay462-install-dormant.sql\":\"091cfba165aa518d7140d05cb9dc3b1451c6825d\",\"lab/pay462-install-dormant-test.sql\":\"7766a73361333f39e304a5757be1a5841e86043b\",\"docs/review/pay477-standing-claim.sql\":\"1026e2c3aeb5b9de37f5e18db6e3e70c66e9bbe0\",\"docs/review/pay488-recovery-candidates.sql\":\"94bfaa0e41a44e00b9986b92f13771d1db0b2e97\",\"docs/review/pay489-renewal-contract.sql\":\"3cd7b37e918f6cc14ce25dcd725ef7a4ab1328e8\",\"docs/review/pay490-terminal-lookups.sql\":\"55eb99454b495397aa7b661a2d9a860774edc9ea\",\"docs/review/pay491-reissue-attempts.sql\":\"b854001216f54cc265059542b88cfe242b307610\",\"docs/review/pay494-notice-push-queue.sql\":\"fe8d820707194a275985a8ef0b9a6bee27e43bcb\",\"docs/review/pay496-driver-status.sql\":\"04e6fde84b60de38501e1fcdf6a312aea767112d\",\"docs/review/pay496-push-handoff.sql\":\"bd5e0ea3e5a7a5b96bfbcaf77279aa3d61d1bbc0\",\"docs/review/pay556-bound-reconciliation.sql\":\"9dc3fa888fb6ef04574a0a26fdcf9482c32182f3\",\"docs/review/pay581-reconciliation-login.sql\":\"faf8c382226783485d30ca692e9ab889c064c9c4\",\"lab/pay581-reconciliation-login-test.sql\":\"17a9cdd6f7f9b907cb61101b257d9cb01063bd50\",\"docs/review/pay503-legacy-status.sql\":\"8a7c97cab0e0e649eb722f1e55f1ec5c48654712\"}"
           import base64, hashlib, json, os, pathlib, tempfile, urllib.request
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -67,7 +67,7 @@ jobs:
           cd "$PAY_QA_WORK"
           name="apois-pay459-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           docker run -d --rm --name "$name" --pull never --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user postgres --tmpfs /tmp:rw,nosuid,nodev,size=256m,mode=1777 -e PGHOST=/tmp/pay459/socket -e PGPORT=55440 -e PGUSER=qa --entrypoint /bin/sleep docker.io/library/postgres@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3 infinity >/dev/null
-          if ! tar -cf - docs/review/pay462-install-dormant.sql lab/pay462-install-dormant-test.sql docs/review/pay556-bound-reconciliation.sql docs/review/pay581-reconciliation-login.sql lab/pay581-reconciliation-login-test.sql |
+          if ! tar -cf - docs/review/pay462-install-dormant.sql lab/pay462-install-dormant-test.sql docs/review/pay477-standing-claim.sql docs/review/pay488-recovery-candidates.sql docs/review/pay489-renewal-contract.sql docs/review/pay490-terminal-lookups.sql docs/review/pay491-reissue-attempts.sql docs/review/pay494-notice-push-queue.sql docs/review/pay496-driver-status.sql docs/review/pay496-push-handoff.sql docs/review/pay556-bound-reconciliation.sql docs/review/pay581-reconciliation-login.sql lab/pay581-reconciliation-login-test.sql docs/review/pay503-legacy-status.sql |
             docker exec -i "$name" /bin/bash -eu -o pipefail -c '
               umask 077
               D=/tmp/pay459

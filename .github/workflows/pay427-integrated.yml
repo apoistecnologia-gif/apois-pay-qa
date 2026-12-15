@@ -1,4 +1,4 @@
-name: PAY557 private reconciliation PostgreSQL
+name: PAY558 directional authorization
 on:
   push:
     branches: ['qa/pay422-integrated-20261213']
@@ -13,8 +13,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - name: Pull pinned PostgreSQL 17.6
-        run: docker pull --quiet docker.io/library/postgres@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3 >/dev/null
       - name: Read only pinned private inputs
         shell: bash
         env:
@@ -22,7 +20,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          PINS_JSON = "{\"docs/review/pay462-install-dormant.sql\":\"091cfba165aa518d7140d05cb9dc3b1451c6825d\",\"lab/pay462-install-dormant-test.sql\":\"7766a73361333f39e304a5757be1a5841e86043b\",\"docs/review/pay477-standing-claim.sql\":\"1026e2c3aeb5b9de37f5e18db6e3e70c66e9bbe0\",\"docs/review/pay488-recovery-candidates.sql\":\"94bfaa0e41a44e00b9986b92f13771d1db0b2e97\",\"docs/review/pay489-renewal-contract.sql\":\"3cd7b37e918f6cc14ce25dcd725ef7a4ab1328e8\",\"docs/review/pay490-terminal-lookups.sql\":\"55eb99454b495397aa7b661a2d9a860774edc9ea\",\"docs/review/pay491-reissue-attempts.sql\":\"b854001216f54cc265059542b88cfe242b307610\",\"docs/review/pay494-notice-push-queue.sql\":\"fe8d820707194a275985a8ef0b9a6bee27e43bcb\",\"docs/review/pay496-driver-status.sql\":\"04e6fde84b60de38501e1fcdf6a312aea767112d\",\"docs/review/pay496-push-handoff.sql\":\"bd5e0ea3e5a7a5b96bfbcaf77279aa3d61d1bbc0\",\"docs/review/pay503-legacy-status.sql\":\"8a7c97cab0e0e649eb722f1e55f1ec5c48654712\",\"docs/review/pay556-bound-reconciliation.sql\":\"9dc3fa888fb6ef04574a0a26fdcf9482c32182f3\",\"lab/pay557-reconciliation-pg-test.sql\":\"f7e1100cb83238b0dfc2559ba3f0af9dbf814a08\"}"
+          PINS_JSON = "{\"lab/pay558-directional-authority.mjs\":\"faec018e4a7d8f5d0a824a37fb9dce8719900fec\",\"lab/pay558-directional-authority.test.mjs\":\"efb81ebf2f2afc7280da958a209872a8d39c02a1\"}"
           import base64, hashlib, json, os, pathlib, tempfile, urllib.request
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -59,39 +57,35 @@ jobs:
               print("PAY451_PRIVATE_INPUTS_FAILED")
               raise SystemExit(1) from None
           PY
-      - name: Install dormant candidate in isolated PG17
+      - name: Run isolated directional signature tests
         shell: bash
         run: |
           set -euo pipefail
           umask 077
           cd "$PAY_QA_WORK"
-          name="apois-pay459-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          docker run -d --rm --name "$name" --pull never --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user postgres --tmpfs /tmp:rw,nosuid,nodev,size=256m,mode=1777 -e PGHOST=/tmp/pay459/socket -e PGPORT=55440 -e PGUSER=qa --entrypoint /bin/sleep docker.io/library/postgres@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3 infinity >/dev/null
-          if ! tar -cf - docs/review/pay462-install-dormant.sql lab/pay462-install-dormant-test.sql docs/review/pay477-standing-claim.sql docs/review/pay488-recovery-candidates.sql docs/review/pay489-renewal-contract.sql docs/review/pay490-terminal-lookups.sql docs/review/pay491-reissue-attempts.sql docs/review/pay494-notice-push-queue.sql docs/review/pay496-driver-status.sql docs/review/pay496-push-handoff.sql docs/review/pay503-legacy-status.sql docs/review/pay556-bound-reconciliation.sql lab/pay557-reconciliation-pg-test.sql |
-            docker exec -i "$name" /bin/bash -eu -o pipefail -c '
-              umask 077
-              D=/tmp/pay459
-              mkdir -m 700 "$D"
-              tar --no-same-owner -xf - -C "$D"
-              mkdir "$D/socket"
-              initdb -D "$D/data" --auth=trust --no-locale -U qa >"$D/init.log" 2>&1
-              pg_ctl -D "$D/data" -l "$D/pg.log" -o "-c listen_addresses= -k $D/socket -p 55440" -w start >"$D/start.log" 2>&1
-              psql -X -v ON_ERROR_STOP=1 -d postgres -v VERBOSITY=sqlstate -f "$D/lab/pay557-reconciliation-pg-test.sql" >"$D/test.log" 2>&1
-              grep -qx PAY557_PRIVATE_RECONCILIATION_SQL_OK "$D/test.log"
-            ' >/dev/null 2>&1; then
-            echo PAY557_SQL_FAILED
-            docker exec "$name" /bin/bash -c 'grep -E "^psql:.*:[0-9]+: ERROR: +[A-Z0-9]{5}$" /tmp/pay459/test.log || true'
-            exit 1
-          fi
-          echo PAY557_PRIVATE_RECONCILIATION_SQL_OK
-      - name: Remove isolated PG container
+          shopt -s nullglob
+          bins=(/opt/hostedtoolcache/node/24.*/x64/bin/node /opt/hostedtoolcache/node/22.*/x64/bin/node)
+          (( ${#bins[@]} > 0 )) || { echo PAY558_NODE_UNAVAILABLE; exit 1; }
+          NODE_BIN=$(printf '%s\n' "${bins[@]}" | sort -V | tail -1)
+          if ! sudo -n unshare --net -- /usr/bin/setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- /usr/bin/env -i PATH="$(dirname "$NODE_BIN"):/usr/bin:/bin" HOME="$PAY_QA_WORK" "$NODE_BIN" --no-warnings --test --test-reporter=tap lab/pay558-directional-authority.test.mjs >"$PAY_QA_WORK/tap.log" 2>&1; then
+            grep -E '^# (tests|pass|fail) [0-9]+      - name: Remove private staging
         if: always()
+        shell: bash
         run: |
           set -euo pipefail
-          name="apois-pay459-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          if docker container inspect "$name" >/dev/null 2>&1; then docker rm -f "$name" >/dev/null; fi
-          if docker container inspect "$name" >/dev/null 2>&1; then exit 1; fi
-          echo PAY459_CONTAINER_REMOVED
+          if [[ -n "${PAY_QA_WORK:-}" ]]; then
+            case "$PAY_QA_WORK" in "$RUNNER_TEMP"/apois-pay451-*) rm -rf -- "$PAY_QA_WORK" ;; *) exit 1 ;; esac
+            test ! -e "$PAY_QA_WORK"
+          fi
+          echo PAY451_PRIVATE_STAGING_REMOVED
+ "$PAY_QA_WORK/tap.log" || true
+            echo PAY558_TEST_FAILED
+            exit 1
+          fi
+          grep -qx '# tests 10' "$PAY_QA_WORK/tap.log"
+          grep -qx '# pass 10' "$PAY_QA_WORK/tap.log"
+          grep -qx '# fail 0' "$PAY_QA_WORK/tap.log"
+          echo PAY558_DIRECTIONAL_AUTHORITY_QA_OK=10
       - name: Remove private staging
         if: always()
         shell: bash

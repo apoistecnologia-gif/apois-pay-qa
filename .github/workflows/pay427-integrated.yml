@@ -1,4 +1,4 @@
-name: PAY585 autonomous monthly timers
+name: PAY586 dormant reconciliation readiness
 on:
   push:
     branches: ['qa/pay422-integrated-20261213']
@@ -20,7 +20,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          PINS_JSON = "{\"src/monthly-service.mjs\":\"d96fae13feefeda649a861ba89b353a64a3f7234\",\"deploy/systemd/apois-pay-monthly.service\":\"e2d650e89153371daa033fc47db13e3df53ca359\",\"deploy/systemd/apois-pay-monthly.socket\":\"038cf177ba677b69bb94c5559036b0a795b74193\",\"deploy/systemd/apois-pay-monthly-prepare.service\":\"134345c6d4dbe17d33b3b0ae1fa9b26ce5a1953d\",\"lab/pay585-autostart-systemd.py\":\"6aaeade34b4bb5e9c81cd0c6f9a9662b70c90582\"}"
+          PINS_JSON = "{\"scripts/pay580-prepare-reconciliation-config.py\":\"a2acad2159cd985d86781c045108a74b6d34deaf\",\"scripts/pay582-provision-reconciliation.py\":\"f9248179c3045091553348fa062fe779297366ab\",\"scripts/pay586-reconciliation-readiness.py\":\"172eeb4c37ec18f71ce48b41e36dd04665c86ec9\",\"lab/pay586-reconciliation-readiness-test.py\":\"178d2e5a162ae678a1cc45aa73b6f828c6cd85b8\"}"
           import base64, hashlib, json, os, pathlib, tempfile, urllib.request
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -57,11 +57,12 @@ jobs:
               print("PAY451_PRIVATE_INPUTS_FAILED")
               raise SystemExit(1) from None
           PY
-      - name: Test synthetic systemd units and inherited socket with no traffic
+      - name: Offline reconciliation readiness QA
         shell: bash
         run: |
           set -euo pipefail
-          sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT /usr/bin/python3 -I "$PAY_QA_WORK/lab/pay585-autostart-systemd.py" "$PAY_QA_WORK"
+          sudo --preserve-env=PAY_QA_WORK unshare --net -- /bin/bash -c 'set -e; cd "$PAY_QA_WORK"; python3 -I -B lab/pay586-reconciliation-readiness-test.py'
+          echo PAY586_OFFLINE_READINESS_QA_OK
       - name: Remove private staging
         if: always()
         shell: bash

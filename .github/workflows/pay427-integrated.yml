@@ -1,4 +1,4 @@
-name: PAY588 durable passenger operation identity
+name: PAY589 PostgreSQL durable passenger operation identity
 on:
   push:
     branches: ['qa/pay422-integrated-20261213']
@@ -20,7 +20,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          PINS_JSON = "{\"lab/ride-direct-pix.mjs\":\"86aef4f218aba1324d4f48578c79280c4df375fc\",\"lab/ride-direct-pix-actor.mjs\":\"f657181f67e064ca932e94c9d47ca3c883c9befa\",\"lab/ride-direct-pix-validation.mjs\":\"229bd520b5d359429cd0e61c7c6a454a03dcae00\",\"lab/ride-pix-cancellation-preview.mjs\":\"36f00155e21cba3164c94b62776558cbea62afb6\",\"lab/ride-pix-exception-review.mjs\":\"4aa87d9887a29521c69157f321aa3210c9c8675b\",\"src/ride-pix-app-contract.mjs\":\"81e9863178dd8e95fc1ceb30a7936899f94f5c4d\",\"lab/direct-pix-compensation.mjs\":\"2c6b8ce22ac875c23f43881a710956dad2bca02d\",\"lab/direct-compensation-decisions.mjs\":\"4d1e75049634cf8ba6a8ce32a1e557b36f39ab81\",\"lab/direct-compensation-admin.mjs\":\"a866b8997a847800c8e7add21e41ffd0d367b55e\",\"lab/direct-compensation-audit.mjs\":\"3819da682f332c7a2595cfbda981ee2536ec995a\",\"lab/direct-compensation-policy.mjs\":\"adec365742b6bf1aade5547c3bdf566db946a401\",\"lab/direct-compensation-refund-review.mjs\":\"7d895f4ed7548223d26737e1743489ff87c25961\",\"lab/direct-compensation-protocol.mjs\":\"c289dfee831ea98ed1d651c19f8a19488a97ca4b\",\"docs/review/pay505-passenger-overlay/passenger-ride-pix-client.mjs\":\"ee1a9eb42e03ae6e04d118ebe4a7b589d01f290e\",\"docs/review/pay505-passenger-overlay/passenger-ride-pix-client.d.mts\":\"6441a92288c75d0602edba586418acaed53d42a1\",\"docs/review/pay505-passenger-overlay/PassengerRidePixPanel.tsx\":\"6e4b7d75a9564994d8d2e781eee1e7ff5af4994e\",\"test/pay505-passenger-client.test.mjs\":\"bb42dc74d226485cc487ee5ac1e86e24e2d3e122\",\"test/pay588-durable-passenger-events.test.mjs\":\"f150770430bfbcc4fa989242b3e634af532f3925\"}"
+          PINS_JSON = "{\"lab/ride-direct-pix.mjs\":\"86aef4f218aba1324d4f48578c79280c4df375fc\",\"lab/ride-direct-pix-actor.mjs\":\"f657181f67e064ca932e94c9d47ca3c883c9befa\",\"lab/ride-direct-pix-validation.mjs\":\"229bd520b5d359429cd0e61c7c6a454a03dcae00\",\"lab/ride-pix-cancellation-preview.mjs\":\"36f00155e21cba3164c94b62776558cbea62afb6\",\"lab/ride-pix-exception-review.mjs\":\"4aa87d9887a29521c69157f321aa3210c9c8675b\",\"src/ride-pix-app-contract.mjs\":\"81e9863178dd8e95fc1ceb30a7936899f94f5c4d\",\"lab/direct-pix-compensation.mjs\":\"2c6b8ce22ac875c23f43881a710956dad2bca02d\",\"lab/direct-compensation-decisions.mjs\":\"4d1e75049634cf8ba6a8ce32a1e557b36f39ab81\",\"lab/direct-compensation-admin.mjs\":\"a866b8997a847800c8e7add21e41ffd0d367b55e\",\"lab/direct-compensation-audit.mjs\":\"3819da682f332c7a2595cfbda981ee2536ec995a\",\"lab/direct-compensation-policy.mjs\":\"adec365742b6bf1aade5547c3bdf566db946a401\",\"lab/direct-compensation-refund-review.mjs\":\"7d895f4ed7548223d26737e1743489ff87c25961\",\"lab/direct-compensation-protocol.mjs\":\"c289dfee831ea98ed1d651c19f8a19488a97ca4b\",\"lab/ride-direct-pix-pg.mjs\":\"84060552eac8cc0feaf2c3481bd1f4ddf0d27dc9\",\"lab/pg-test-port.mjs\":\"e9ab0d91906f303e2538b15a22097ed52bbfed5c\",\"db/postgres/001_hml.sql\":\"3516e1509400bff24d23f642f1d40b7b19be3951\",\"db/postgres/002_runtime.sql\":\"684479fc637868d9050a67301cd4b799e779562e\",\"db/postgres/008_c6_journal.sql\":\"4dca28a767c89fda48f0649071d9720736b23f2b\",\"db/postgres/009_direct_compensation.sql\":\"54795c7b6a047bb62fdd24e38481c52cfd750185\",\"db/postgres/022_ride_direct_pix.sql\":\"25c4addfdc05996ff2f546d3a318f3f6239d20b1\",\"db/postgres/023_ride_pix_compensation_exclusion.sql\":\"b2e047650977b37947674cd54268da200968bc47\",\"db/postgres/024_ride_pix_proposal_guard.sql\":\"c79590050acc4e03189b0c916ce3fd9e804ea9ce\",\"db/postgres/025_ride_pix_partial_refund_guard.sql\":\"3b58c93a86f1c2b3e1378f11eeea7b7c67c87e31\",\"db/postgres/026_ride_pix_exception_guard.sql\":\"7365d883558c019e84e95777e013e1c563d9a26e\",\"package.json\":\"68534583778a64790c410511742bbdc3987f5338\",\"package-lock.json\":\"ec8732d60d7d4c07828404d319ae85061099920c\",\"test/pay589-durable-passenger-pg.test.mjs\":\"24053cae0328be89d96a1c111a645fe8a92b532d\"}"
           import base64, hashlib, json, os, pathlib, tempfile, urllib.request
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -57,28 +57,71 @@ jobs:
               print("PAY451_PRIVATE_INPUTS_FAILED")
               raise SystemExit(1) from None
           PY
-      - name: Verify new passenger consumer without network
+      - name: Prepare pinned dependencies and PostgreSQL binaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          shopt -s nullglob
+          bins=(/opt/hostedtoolcache/node/24.*/x64/bin/node)
+          (( ${#bins[@]} > 0 )) || { echo PAY589_NODE_UNAVAILABLE; exit 1; }
+          NODE_BIN=$(printf '%s\n' "${bins[@]}" | sort -V | tail -1)
+          PG_BIN=/usr/lib/postgresql/16/bin
+          test -x "$PG_BIN/initdb" && test -x "$PG_BIN/pg_ctl" && test -x "$PG_BIN/psql"
+          printf 'PAY589_NODE=%s\nPAY589_PG=%s\n' "$NODE_BIN" "$PG_BIN" >> "$GITHUB_ENV"
+          dep="$PAY_QA_WORK/dependency-staging"
+          mkdir -m 700 "$dep"
+          cp "$PAY_QA_WORK/package.json" "$PAY_QA_WORK/package-lock.json" "$dep/"
+          cd "$dep"
+          env -i HOME="$dep" PATH="$(dirname "$NODE_BIN"):/usr/bin:/bin" npm ci --ignore-scripts --no-audit --no-fund >"$dep/npm.log" 2>&1 || { echo PAY589_DEPENDENCY_INSTALL_FAILED; exit 1; }
+          mv node_modules "$PAY_QA_WORK/node_modules"
+          cd "$PAY_QA_WORK"
+          rm -rf -- "$dep"
+          echo PAY589_PINNED_DEPENDENCIES_READY
+      - name: Run PostgreSQL contract in loopback-only namespace
         shell: bash
         run: |
           set -euo pipefail
           umask 077
           cd "$PAY_QA_WORK"
-          shopt -s nullglob
-          bins=(/opt/hostedtoolcache/node/24.*/x64/bin/node /opt/hostedtoolcache/node/22.*/x64/bin/node)
-          (( ${#bins[@]} > 0 )) || { echo PAY495_NODE_UNAVAILABLE; exit 1; }
-          NODE_BIN=$(printf '%s\n' "${bins[@]}" | sort -V | tail -1)
+          cat > "$PAY_QA_WORK/qa-pg.sh" <<'SH'
+          set -euo pipefail
+          umask 077
+          cd "$1"
+          pg="$2"
+          node="$3"
+          export APOIS_PAY_HML_APP_PASSWORD=ci-only-pay589-disposable-not-a-secret
+          export APOIS_PAY_PG_TEST=1 APOIS_PAY_PG_TEST_PORT=55432
+          export HOME="$1" PATH=/usr/bin:/bin
+          "$pg/initdb" -D "$1/pgdata" -A trust -U apois_hml --no-locale > "$1/init.log" 2>&1
+          trap '"$pg/pg_ctl" -D "$1/pgdata" -m immediate stop >/dev/null 2>&1 || true' EXIT
+          printf 'local all apois_hml trust\nhost all all 127.0.0.1/32 scram-sha-256\n' > "$1/pgdata/pg_hba.conf"
+          "$pg/pg_ctl" -D "$1/pgdata" -l "$1/server.log" -o "-h 127.0.0.1 -p 55432 -k $1 -c fsync=on" -w start >/dev/null
+          # bootstrap uses local peer-free trust only through isolated Unix socket
+          SH
+          # Build the remaining script with explicit local-only bootstrap and migrations.
+          cat >> "$PAY_QA_WORK/qa-pg.sh" <<'SH'
+          "$pg/createdb" -h "$1" -p 55432 -U apois_hml apois_pay_hml
+          for name in 001_hml 002_runtime 008_c6_journal 009_direct_compensation 022_ride_direct_pix 023_ride_pix_compensation_exclusion 024_ride_pix_proposal_guard 025_ride_pix_partial_refund_guard 026_ride_pix_exception_guard; do
+            "$pg/psql" -X -h "$1" -p 55432 -U apois_hml -d apois_pay_hml -v ON_ERROR_STOP=1 -f "db/postgres/$name.sql" >> "$1/migrations.log" 2>&1
+          done
+          echo PAY589_DISPOSABLE_MIGRATIONS_READY
+          "$node" --no-warnings --test --test-reporter=tap test/pay589-durable-passenger-pg.test.mjs > "$1/tap.log" 2>&1
+          grep -qx '# pass 1' "$1/tap.log"
+          grep -qx '# fail 0' "$1/tap.log"
+          grep -qx '# skipped 0' "$1/tap.log"
+          SH
           if ! sudo -n unshare --net -- /bin/bash -eu -c '
+            /usr/sbin/ip link set lo up
             test "$(/usr/sbin/ip -o link show | wc -l)" -eq 1
-            exec /usr/bin/setpriv --reuid="$1" --regid="$2" --clear-groups --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- /usr/bin/env -i PATH=/usr/bin:/bin HOME="$3" "$4" --no-warnings --test --test-reporter=tap test/pay505-passenger-client.test.mjs test/pay588-durable-passenger-events.test.mjs
-          ' _ "$(id -u)" "$(id -g)" "$PAY_QA_WORK" "$NODE_BIN" >"$PAY_QA_WORK/tap.log" 2>&1; then
-            echo PAY495_NODE_TEST_FAILED
-            grep -E '^# (tests|pass|fail) [0-9]+$' "$PAY_QA_WORK/tap.log" || true
+            exec /usr/bin/setpriv --reuid="$1" --regid="$2" --clear-groups --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- /usr/bin/env -i PATH=/usr/bin:/bin /bin/bash "$3/qa-pg.sh" "$3" "$4" "$5"
+          ' _ "$(id -u)" "$(id -g)" "$PAY_QA_WORK" "$PAY589_PG" "$PAY589_NODE"; then
+            echo PAY589_PG_TEST_FAILED
+            if [[ -f "$PAY_QA_WORK/tap.log" ]]; then grep -E '^# (tests|pass|fail|skipped) [0-9]+$' "$PAY_QA_WORK/tap.log" || true; fi
             exit 1
           fi
-          grep -qx '# fail 0' "$PAY_QA_WORK/tap.log"
-          grep -qx '# pass 7' "$PAY_QA_WORK/tap.log"
-          grep -E '^# (tests|pass|fail) [0-9]+$' "$PAY_QA_WORK/tap.log"
-          echo PAY588_DURABLE_PASSENGER_EVENTS_OK_NO_NETWORK
+          grep -E '^# (tests|pass|fail|skipped) [0-9]+$' "$PAY_QA_WORK/tap.log"
+          echo PAY589_PG_DURABLE_PASSENGER_EVENTS_OK
       - name: Remove private staging
         if: always()
         shell: bash

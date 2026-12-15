@@ -1,4 +1,4 @@
-name: PAY504 exact source overlay only
+name: PAY505 passenger consumer offline contract
 on:
   push:
     branches: ['qa/pay422-integrated-20261213']
@@ -13,21 +13,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - name: Fetch exact public original source only
-        shell: bash
-        run: |
-          set -euo pipefail
-          umask 077
-          W=$(mktemp -d "$RUNNER_TEMP/apois-pay504-source-XXXXXXXX")
-          echo "PAY504_SOURCE=$W" >>"$GITHUB_ENV"
-          mkdir "$W/app"
-          git -C "$W/app" init -q
-          git -C "$W/app" -c protocol.file.allow=never fetch -q --depth=1 https://github.com/apoistecnologia-gif/movvi-go-connect.git 9fc171050d8b5703540c49d19a8f1e9f5162775f >"$W/fetch.log" 2>&1
-          git -C "$W/app" checkout -q --detach FETCH_HEAD
-          test "$(git -C "$W/app" rev-parse HEAD)" = 9fc171050d8b5703540c49d19a8f1e9f5162775f
-          test "$(git -C "$W/app" hash-object src/routes/motorista.assinatura.tsx)" = f8c586a2933a5db1cb3a518a84076067cf576406
-          test "$(git -C "$W/app" hash-object bun.lock)" = 33ad82e694accf40e8c7c51869c9756482dcc649
-          echo PAY504_ORIGINAL_SOURCE_PIN_OK
       - name: Read only pinned private inputs
         shell: bash
         env:
@@ -35,7 +20,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          PINS_JSON = "{\"docs/review/pay504-driver-overlay/monthly-pay-client.mjs\":\"31e3f9073bba89e890810c35d572096798f064e1\",\"docs/review/pay504-driver-overlay/monthly-pay-client.d.mts\":\"d49507deff72fc0543f242f9bb8c07e75ff901ec\",\"docs/review/pay504-driver-overlay/MonthlyPayPanel.tsx\":\"43d648c2804d828b4de30672aa41ed7be9e0273d\",\"docs/review/pay504-driver-overlay/apply-overlay.mjs\":\"d5f4cb9aa49a183bdb07fa30af9a32b7515a62f5\",\"docs/review/pay504-driver-overlay/qrcode-vendor.mjs\":\"444522524987df3a4e37c2a5150dc5c8a052bd44\",\"docs/review/pay504-driver-overlay/qrcode-vendor.LICENSE\":\"150770c0fc2994865ccdbef6662735cc083e780d\",\"docs/review/pay504-driver-overlay/monthly-qr.mjs\":\"b307affc5e94e91a88efac1fdea4668022d99f2e\",\"docs/review/pay504-driver-overlay/monthly-qr.d.mts\":\"168bcab8b175f3b389ddb3cd0ba331de87554526\",\"docs/review/pay504-driver-overlay/MonthlyPixQr.tsx\":\"3c4de572210da67f8417606162dd2331502aca29\"}"
+          PINS_JSON = "{\"lab/ride-direct-pix.mjs\":\"86aef4f218aba1324d4f48578c79280c4df375fc\",\"lab/ride-direct-pix-actor.mjs\":\"f657181f67e064ca932e94c9d47ca3c883c9befa\",\"lab/ride-direct-pix-validation.mjs\":\"229bd520b5d359429cd0e61c7c6a454a03dcae00\",\"lab/ride-pix-cancellation-preview.mjs\":\"36f00155e21cba3164c94b62776558cbea62afb6\",\"lab/ride-pix-exception-review.mjs\":\"4aa87d9887a29521c69157f321aa3210c9c8675b\",\"src/ride-pix-app-contract.mjs\":\"aa0f94f547a6f7096b58e6c48a255798d7122f68\",\"lab/direct-pix-compensation.mjs\":\"2c6b8ce22ac875c23f43881a710956dad2bca02d\",\"lab/direct-compensation-decisions.mjs\":\"4d1e75049634cf8ba6a8ce32a1e557b36f39ab81\",\"lab/direct-compensation-admin.mjs\":\"a866b8997a847800c8e7add21e41ffd0d367b55e\",\"lab/direct-compensation-audit.mjs\":\"3819da682f332c7a2595cfbda981ee2536ec995a\",\"lab/direct-compensation-policy.mjs\":\"adec365742b6bf1aade5547c3bdf566db946a401\",\"lab/direct-compensation-refund-review.mjs\":\"7d895f4ed7548223d26737e1743489ff87c25961\",\"lab/direct-compensation-protocol.mjs\":\"c289dfee831ea98ed1d651c19f8a19488a97ca4b\",\"docs/review/pay505-passenger-overlay/passenger-ride-pix-client.mjs\":\"0567ba7705523b09a6a9755f8b7aadff61616d79\",\"docs/review/pay505-passenger-overlay/passenger-ride-pix-client.d.mts\":\"6441a92288c75d0602edba586418acaed53d42a1\",\"docs/review/pay505-passenger-overlay/PassengerRidePixPanel.tsx\":\"6e4b7d75a9564994d8d2e781eee1e7ff5af4994e\",\"test/pay505-passenger-client.test.mjs\":\"0ea29b3e664ad6bc15989feeb1b900995e10925d\"}"
           import base64, hashlib, json, os, pathlib, tempfile, urllib.request
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -72,36 +57,28 @@ jobs:
               print("PAY451_PRIVATE_INPUTS_FAILED")
               raise SystemExit(1) from None
           PY
-      - name: Prove source-only composition and unchanged original dependencies
+      - name: Verify new passenger consumer without network
         shell: bash
         run: |
           set -euo pipefail
           umask 077
+          cd "$PAY_QA_WORK"
           shopt -s nullglob
           bins=(/opt/hostedtoolcache/node/24.*/x64/bin/node /opt/hostedtoolcache/node/22.*/x64/bin/node)
+          (( ${#bins[@]} > 0 )) || { echo PAY495_NODE_UNAVAILABLE; exit 1; }
           NODE_BIN=$(printf '%s\n' "${bins[@]}" | sort -V | tail -1)
-          cd "$PAY504_SOURCE/app"
-          sudo -n unshare --net -- /usr/bin/setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- /usr/bin/env -i PATH="$(dirname "$NODE_BIN"):/usr/bin:/bin" HOME="$PAY_QA_WORK" "$NODE_BIN" "$PAY_QA_WORK/docs/review/pay504-driver-overlay/apply-overlay.mjs" "$PAY504_SOURCE/app"
-          test "$(git diff --name-only)" = src/routes/motorista.assinatura.tsx
-          test "$(git ls-files --others --exclude-standard | wc -l)" = 8
-          test "$(git hash-object package.json)" = d7fe9d521da45ecb19a18dff6c5891d9e0eb19a7
-          test "$(git hash-object bun.lock)" = 33ad82e694accf40e8c7c51869c9756482dcc649
-          for f in "$PAY_QA_WORK"/docs/review/pay504-driver-overlay/*; do
-            [[ "$(basename "$f")" = apply-overlay.mjs ]] && continue
-            cmp -s "$f" "src/components/monthly-pay/$(basename "$f")"
-          done
-          grep -Fq 'VITE_APOIS_MONTHLY_PAY_ENABLED === "true" ? <MonthlyPayPanel /> : <DriverSubscriptionPage />' src/routes/motorista.assinatura.tsx
-          echo PAY504_EXACT_SOURCE_COMPOSITION_OK_NO_TYPECHECK
-      - name: Remove composed source and decoder
-        if: always()
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ -n "${PAY504_SOURCE:-}" ]]; then
-            case "$PAY504_SOURCE" in "$RUNNER_TEMP"/apois-pay504-source-*) rm -rf -- "$PAY504_SOURCE" ;; *) exit 1 ;; esac
-            test ! -e "$PAY504_SOURCE"
+          if ! sudo -n unshare --net -- /bin/bash -eu -c '
+            test "$(/usr/sbin/ip -o link show | wc -l)" -eq 1
+            exec /usr/bin/setpriv --reuid="$1" --regid="$2" --clear-groups --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- /usr/bin/env -i PATH=/usr/bin:/bin HOME="$3" "$4" --no-warnings --test --test-reporter=tap test/pay505-passenger-client.test.mjs
+          ' _ "$(id -u)" "$(id -g)" "$PAY_QA_WORK" "$NODE_BIN" >"$PAY_QA_WORK/tap.log" 2>&1; then
+            echo PAY495_NODE_TEST_FAILED
+            grep -E '^# (tests|pass|fail) [0-9]+$' "$PAY_QA_WORK/tap.log" || true
+            exit 1
           fi
-          echo PAY504_SOURCE_STAGING_REMOVED
+          grep -qx '# fail 0' "$PAY_QA_WORK/tap.log"
+          grep -qx '# pass 2' "$PAY_QA_WORK/tap.log"
+          grep -E '^# (tests|pass|fail) [0-9]+$' "$PAY_QA_WORK/tap.log"
+          echo PAY505_PASSENGER_CONSUMER_OK_NO_NETWORK
       - name: Remove private staging
         if: always()
         shell: bash

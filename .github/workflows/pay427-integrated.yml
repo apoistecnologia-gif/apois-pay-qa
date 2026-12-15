@@ -1,4 +1,4 @@
-name: PAY586 dormant reconciliation readiness
+name: PAY587 passenger uncertainty safeguards
 on:
   push:
     branches: ['qa/pay422-integrated-20261213']
@@ -20,7 +20,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          PINS_JSON = "{\"scripts/pay580-prepare-reconciliation-config.py\":\"a2acad2159cd985d86781c045108a74b6d34deaf\",\"scripts/pay582-provision-reconciliation.py\":\"f9248179c3045091553348fa062fe779297366ab\",\"scripts/pay586-reconciliation-readiness.py\":\"172eeb4c37ec18f71ce48b41e36dd04665c86ec9\",\"lab/pay586-reconciliation-readiness-test.py\":\"178d2e5a162ae678a1cc45aa73b6f828c6cd85b8\"}"
+          PINS_JSON = "{\"lab/ride-direct-pix.mjs\":\"86aef4f218aba1324d4f48578c79280c4df375fc\",\"lab/ride-direct-pix-actor.mjs\":\"f657181f67e064ca932e94c9d47ca3c883c9befa\",\"lab/ride-direct-pix-validation.mjs\":\"229bd520b5d359429cd0e61c7c6a454a03dcae00\",\"lab/ride-pix-cancellation-preview.mjs\":\"36f00155e21cba3164c94b62776558cbea62afb6\",\"lab/ride-pix-exception-review.mjs\":\"4aa87d9887a29521c69157f321aa3210c9c8675b\",\"src/ride-pix-app-contract.mjs\":\"aa0f94f547a6f7096b58e6c48a255798d7122f68\",\"lab/direct-pix-compensation.mjs\":\"2c6b8ce22ac875c23f43881a710956dad2bca02d\",\"lab/direct-compensation-decisions.mjs\":\"4d1e75049634cf8ba6a8ce32a1e557b36f39ab81\",\"lab/direct-compensation-admin.mjs\":\"a866b8997a847800c8e7add21e41ffd0d367b55e\",\"lab/direct-compensation-audit.mjs\":\"3819da682f332c7a2595cfbda981ee2536ec995a\",\"lab/direct-compensation-policy.mjs\":\"adec365742b6bf1aade5547c3bdf566db946a401\",\"lab/direct-compensation-refund-review.mjs\":\"7d895f4ed7548223d26737e1743489ff87c25961\",\"lab/direct-compensation-protocol.mjs\":\"c289dfee831ea98ed1d651c19f8a19488a97ca4b\",\"docs/review/pay505-passenger-overlay/passenger-ride-pix-client.mjs\":\"ee1a9eb42e03ae6e04d118ebe4a7b589d01f290e\",\"docs/review/pay505-passenger-overlay/passenger-ride-pix-client.d.mts\":\"6441a92288c75d0602edba586418acaed53d42a1\",\"docs/review/pay505-passenger-overlay/PassengerRidePixPanel.tsx\":\"6e4b7d75a9564994d8d2e781eee1e7ff5af4994e\",\"test/pay505-passenger-client.test.mjs\":\"bb42dc74d226485cc487ee5ac1e86e24e2d3e122\",\"test/pay587-passenger-uncertainty.test.mjs\":\"b1f0c0a4b13ce61ccea6062ad524c6f6e996aaf7\"}"
           import base64, hashlib, json, os, pathlib, tempfile, urllib.request
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -57,12 +57,28 @@ jobs:
               print("PAY451_PRIVATE_INPUTS_FAILED")
               raise SystemExit(1) from None
           PY
-      - name: Offline reconciliation readiness QA
+      - name: Verify new passenger consumer without network
         shell: bash
         run: |
           set -euo pipefail
-          sudo --preserve-env=PAY_QA_WORK unshare --net -- /bin/bash -c 'set -e; cd "$PAY_QA_WORK"; python3 -I -B lab/pay586-reconciliation-readiness-test.py'
-          echo PAY586_OFFLINE_READINESS_QA_OK
+          umask 077
+          cd "$PAY_QA_WORK"
+          shopt -s nullglob
+          bins=(/opt/hostedtoolcache/node/24.*/x64/bin/node /opt/hostedtoolcache/node/22.*/x64/bin/node)
+          (( ${#bins[@]} > 0 )) || { echo PAY495_NODE_UNAVAILABLE; exit 1; }
+          NODE_BIN=$(printf '%s\n' "${bins[@]}" | sort -V | tail -1)
+          if ! sudo -n unshare --net -- /bin/bash -eu -c '
+            test "$(/usr/sbin/ip -o link show | wc -l)" -eq 1
+            exec /usr/bin/setpriv --reuid="$1" --regid="$2" --clear-groups --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- /usr/bin/env -i PATH=/usr/bin:/bin HOME="$3" "$4" --no-warnings --test --test-reporter=tap test/pay505-passenger-client.test.mjs test/pay587-passenger-uncertainty.test.mjs
+          ' _ "$(id -u)" "$(id -g)" "$PAY_QA_WORK" "$NODE_BIN" >"$PAY_QA_WORK/tap.log" 2>&1; then
+            echo PAY495_NODE_TEST_FAILED
+            grep -E '^# (tests|pass|fail) [0-9]+$' "$PAY_QA_WORK/tap.log" || true
+            exit 1
+          fi
+          grep -qx '# fail 0' "$PAY_QA_WORK/tap.log"
+          grep -qx '# pass 7' "$PAY_QA_WORK/tap.log"
+          grep -E '^# (tests|pass|fail) [0-9]+$' "$PAY_QA_WORK/tap.log"
+          echo PAY587_PASSENGER_UNCERTAINTY_OK_NO_NETWORK
       - name: Remove private staging
         if: always()
         shell: bash

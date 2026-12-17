@@ -1,3 +1,4 @@
+# PAY679: typecheck e prova visual do painel de consentimento; somente leitura de blobs fixados do repositório privado.
 name: PAY679 HML consent typecheck and visual proof
 on:
   push:

@@ -1,4 +1,4 @@
-name: PAY676 HML transactional consent and route binding
+name: PAY677 HML consent-bound QR bilateral proof
 on:
   push:
     branches: ['qa/pay422-integrated-20261213']
@@ -20,7 +20,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          PINS_JSON = "{\"src/ride-pix-route-binding.mjs\":\"c58c0cc2787116053604778a84c4cd492fdb85ab\",\"lab/ride-pix-consent-hml.mjs\":\"58c870dda23a5f369e57e3a975d67cb1547febe5\",\"test/pay676-route-consent.test.mjs\":\"af6614bd96f77b41dc673d33c2fdc516553e780c\"}"
+          PINS_JSON = "{\"test/pay677-consent-qr.test.mjs\":\"c0ac0a21a2a92255557415f0faf3a42bf7a66e23\",\"lab/ride-pix-consent-gate.mjs\":\"8761671c67c85880eb0fc7a5317f3cebdd6685cd\",\"lab/ride-direct-pix.mjs\":\"dfe6259913820d3aa368125c87bee1a30c7904f0\",\"lab/ride-direct-pix-validation.mjs\":\"3cb024a02a9bdf94c9111c0a579edfa1e792fe7b\",\"lab/ride-pix-cancellation-preview.mjs\":\"36f00155e21cba3164c94b62776558cbea62afb6\",\"lab/direct-pix-compensation.mjs\":\"2c6b8ce22ac875c23f43881a710956dad2bca02d\",\"lab/direct-compensation-decisions.mjs\":\"4d1e75049634cf8ba6a8ce32a1e557b36f39ab81\",\"lab/direct-compensation-admin.mjs\":\"a866b8997a847800c8e7add21e41ffd0d367b55e\",\"lab/direct-compensation-audit.mjs\":\"3819da682f332c7a2595cfbda981ee2536ec995a\",\"lab/direct-compensation-policy.mjs\":\"adec365742b6bf1aade5547c3bdf566db946a401\",\"lab/direct-compensation-refund-review.mjs\":\"7d895f4ed7548223d26737e1743489ff87c25961\",\"lab/direct-compensation-protocol.mjs\":\"c289dfee831ea98ed1d651c19f8a19488a97ca4b\",\"lab/ride-pix-exception-review.mjs\":\"4aa87d9887a29521c69157f321aa3210c9c8675b\",\"lab/ride-pix-consent-hml.mjs\":\"27c8cc1aa118bda7b6796540f283a3c1ae1428e6\",\"src/ride-pix-route-binding.mjs\":\"c58c0cc2787116053604778a84c4cd492fdb85ab\",\"lab/ride-direct-pix-actor.mjs\":\"2c7061eaa971fd32250044cb07ce001873d59066\",\"src/ride-pix-app-contract.mjs\":\"8a750f241fa7c564ccfc0aeaabe6090eb8b20c44\",\"docs/review/pay505-passenger-overlay/passenger-ride-pix-client.mjs\":\"3ead9759051040af080207fa2b9d6147bfbc2b76\",\"docs/review/pay665-driver-ride-overlay/driver-ride-pix-client.mjs\":\"19b040604196bfe9a13b739c676c70ab74cd6b74\",\"docs/review/pay505-passenger-overlay/passenger-ride-qr.mjs\":\"6bdb8d239c0f596978e6688d1e848b84697f57ec\",\"docs/review/pay504-driver-overlay/qrcode-vendor.mjs\":\"444522524987df3a4e37c2a5150dc5c8a052bd44\"}"
           import base64, hashlib, json, os, pathlib, tempfile, urllib.request
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -57,30 +57,30 @@ jobs:
               print("PAY451_PRIVATE_INPUTS_FAILED")
               raise SystemExit(1) from None
           PY
-      - name: Run new consent tests under no-network namespace
+      - name: Run consent-bound QR tests under no-network namespace
         shell: bash
         run: |
           set -euo pipefail
           umask 077
           shopt -s nullglob
           bins=(/opt/hostedtoolcache/node/24.*/x64/bin/node)
-          (( ${#bins[@]} > 0 )) || { echo PAY676_NODE_UNAVAILABLE; exit 1; }
+          (( ${#bins[@]} > 0 )) || { echo PAY677_NODE_UNAVAILABLE; exit 1; }
           NODE_BIN=$(printf '%s\n' "${bins[@]}" | sort -V | tail -1)
           if ! sudo -n unshare --net -- /bin/bash -eu -c '
             /usr/sbin/ip link set lo up
             test "$(/usr/sbin/ip -o link show | wc -l)" -eq 1
             cd "$3"
-            exec /usr/bin/setpriv --reuid="$1" --regid="$2" --clear-groups --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- /usr/bin/env -i HOME="$3" PATH=/usr/bin:/bin "$4" --no-warnings --test --test-reporter=tap test/pay676-route-consent.test.mjs
+            exec /usr/bin/setpriv --reuid="$1" --regid="$2" --clear-groups --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- /usr/bin/env -i HOME="$3" PATH=/usr/bin:/bin "$4" --no-warnings --test --test-reporter=tap test/pay677-consent-qr.test.mjs
           ' _ "$(id -u)" "$(id -g)" "$PAY_QA_WORK" "$NODE_BIN" > "$PAY_QA_WORK/tap.log" 2>&1; then
-            echo PAY676_CONSENT_FAILED
+            echo PAY677_QR_GATE_FAILED
             grep -E '^# (tests|pass|fail|skipped) [0-9]+$' "$PAY_QA_WORK/tap.log" || true
             exit 1
           fi
-          grep -qx '# pass 6' "$PAY_QA_WORK/tap.log"
+          grep -qx '# pass 8' "$PAY_QA_WORK/tap.log"
           grep -qx '# fail 0' "$PAY_QA_WORK/tap.log"
           grep -qx '# skipped 0' "$PAY_QA_WORK/tap.log"
           grep -E '^# (tests|pass|fail|skipped) [0-9]+$' "$PAY_QA_WORK/tap.log"
-          echo PAY676_ROUTE_CONSENT_OK_NO_NETWORK
+          echo PAY677_CONSENT_BOUND_QR_OK_NO_NETWORK
       - name: Remove private staging
         if: always()
         shell: bash

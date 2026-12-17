@@ -1,0 +1,123 @@
+name: PAY679 HML consent typecheck and visual proof
+on:
+  push:
+    branches: ['qa/pay422-integrated-20261213']
+    paths: ['.github/workflows/pay679-consent-visual.yml']
+permissions: {}
+concurrency:
+  group: apois-pay679-consent-visual
+  cancel-in-progress: false
+jobs:
+  proof:
+    if: github.repository == 'apoistecnologia-gif/apois-pay-qa' && github.event_name == 'push' && github.ref == 'refs/heads/qa/pay422-integrated-20261213'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Read only pinned private inputs
+        shell: bash
+        env:
+          PAY_QA_READ_TOKEN: ${{ secrets.PAY_QA_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          PINS_JSON = "{\"lab/ride-pix-consent-ui-harness.mjs\":\"5e2f8b6ac9d2e6f51ff28a13202f9cfb1a318398\",\"src/ride-pix-consent-app-contract.mjs\":\"8ac4b488c7d9042f7692013ede9092be4d66fc23\",\"lab/ride-pix-consent-gate.mjs\":\"3f749ff244d39cb01cfe98f825c55a57ee80f069\",\"docs/review/pay678-passenger-consent/passenger-ride-pix-consent-client.mjs\":\"c06f97cd3e83ed0553de759430bf83342a35d092\",\"docs/review/pay678-passenger-consent/passenger-ride-pix-consent-client.d.mts\":\"a6ff97c779811e72cb1d03cd9b2e826f8d3adae2\",\"docs/review/pay678-passenger-consent/PassengerRidePixConsentPanel.tsx\":\"776556e9817fa123810ef3907527502eaf7ea3f8\",\"lab/ride-direct-pix.mjs\":\"dfe6259913820d3aa368125c87bee1a30c7904f0\",\"lab/ride-direct-pix-validation.mjs\":\"3cb024a02a9bdf94c9111c0a579edfa1e792fe7b\",\"lab/ride-pix-cancellation-preview.mjs\":\"36f00155e21cba3164c94b62776558cbea62afb6\",\"lab/direct-pix-compensation.mjs\":\"2c6b8ce22ac875c23f43881a710956dad2bca02d\",\"lab/direct-compensation-decisions.mjs\":\"4d1e75049634cf8ba6a8ce32a1e557b36f39ab81\",\"lab/direct-compensation-admin.mjs\":\"a866b8997a847800c8e7add21e41ffd0d367b55e\",\"lab/direct-compensation-audit.mjs\":\"3819da682f332c7a2595cfbda981ee2536ec995a\",\"lab/direct-compensation-policy.mjs\":\"adec365742b6bf1aade5547c3bdf566db946a401\",\"lab/direct-compensation-refund-review.mjs\":\"7d895f4ed7548223d26737e1743489ff87c25961\",\"lab/direct-compensation-protocol.mjs\":\"c289dfee831ea98ed1d651c19f8a19488a97ca4b\",\"lab/ride-pix-exception-review.mjs\":\"4aa87d9887a29521c69157f321aa3210c9c8675b\",\"lab/ride-pix-consent-hml.mjs\":\"27c8cc1aa118bda7b6796540f283a3c1ae1428e6\",\"src/ride-pix-route-binding.mjs\":\"c58c0cc2787116053604778a84c4cd492fdb85ab\",\"lab/ride-direct-pix-actor.mjs\":\"2c7061eaa971fd32250044cb07ce001873d59066\",\"src/ride-pix-app-contract.mjs\":\"8a750f241fa7c564ccfc0aeaabe6090eb8b20c44\",\"docs/review/pay505-passenger-overlay/passenger-ride-pix-client.mjs\":\"3ead9759051040af080207fa2b9d6147bfbc2b76\",\"docs/review/pay505-passenger-overlay/passenger-ride-pix-client.d.mts\":\"6441a92288c75d0602edba586418acaed53d42a1\",\"docs/review/pay505-passenger-overlay/PassengerRidePixPanel.tsx\":\"7a200ac400d7a8f9188653bbfbae8d91252b5d25\",\"docs/review/pay505-passenger-overlay/PassengerRidePixQr.tsx\":\"efa21d1660f506d4268b35e70e1faf652c5d9c4c\",\"docs/review/pay505-passenger-overlay/passenger-ride-qr.mjs\":\"6bdb8d239c0f596978e6688d1e848b84697f57ec\",\"docs/review/pay505-passenger-overlay/passenger-ride-qr.d.mts\":\"9744383ccac74cefff134a33ca4f5a547150efa4\",\"docs/review/pay665-driver-ride-overlay/driver-ride-pix-client.mjs\":\"19b040604196bfe9a13b739c676c70ab74cd6b74\",\"docs/review/pay665-driver-ride-overlay/driver-ride-pix-client.d.mts\":\"ce5c8596a9ace7e25484dc53c438d8bff6fb39ee\",\"docs/review/pay665-driver-ride-overlay/DriverRidePixPanel.tsx\":\"68c82ac4eff53b11305970f8a0d6b8342a1ff674\",\"docs/review/pay665-driver-ride-overlay/driver-ride-pix-amount.mjs\":\"0dd31c38c2471b40da0c8eb5778992356a1386ce\",\"docs/review/pay665-driver-ride-overlay/driver-ride-pix-amount.d.mts\":\"55118154a207a989b039c44d89c98adda4838027\",\"docs/review/pay504-driver-overlay/qrcode-vendor.mjs\":\"444522524987df3a4e37c2a5150dc5c8a052bd44\",\"lab/pay679-ui/package.json\":\"ceec727ef3db92bf7733a23072b7f10549c64755\",\"lab/pay679-ui/entry.tsx\":\"844066f0afafead1e9722a96e89c29479c46f027\",\"lab/pay679-ui/proof.mjs\":\"8ad9fcf88844817aad52aad2dcf611d564f29aff\"}"
+          import base64, hashlib, json, os, pathlib, tempfile, urllib.request
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  raise ValueError("redirect refused")
+          try:
+              token = os.environ.pop("PAY_QA_READ_TOKEN")
+              if not token:
+                  raise ValueError("credential unavailable")
+              os.umask(0o077)
+              root = pathlib.Path(tempfile.mkdtemp(prefix="apois-pay679-", dir=os.environ["RUNNER_TEMP"]))
+              with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as f:
+                  f.write("PAY_QA_WORK=" + str(root) + "\n")
+              pins = json.loads(PINS_JSON)
+              opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+              for path, sha in pins.items():
+                  req = urllib.request.Request("https://api.github.com/repos/apoistecnologia-gif/apois-pay/git/blobs/" + sha, headers={"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"})
+                  with opener.open(req, timeout=30) as response:
+                      raw = response.read(2097153)
+                  if len(raw) > 2097152:
+                      raise ValueError("response limit")
+                  blob = json.loads(raw)
+                  data = base64.b64decode("".join(blob["content"].split()), validate=True)
+                  if blob["encoding"] != "base64" or blob["sha"] != sha or len(data) > 1048576 or len(data) != blob["size"]:
+                      raise ValueError("blob metadata mismatch")
+                  if hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest() != sha:
+                      raise ValueError("blob hash mismatch")
+                  dest = root / path
+                  dest.parent.mkdir(parents=True, exist_ok=True)
+                  with dest.open("xb") as f:
+                      f.write(data)
+                  dest.chmod(0o400)
+              print("PAY679_PRIVATE_INPUTS_PINNED_OK=" + str(len(pins)))
+          except Exception:
+              print("PAY679_PRIVATE_INPUTS_FAILED")
+              raise SystemExit(1) from None
+          PY
+      - name: Prepare pinned UI dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          shopt -s nullglob
+          bins=(/opt/hostedtoolcache/node/24.*/x64/bin/node)
+          (( ${#bins[@]} > 0 )) || { echo PAY679_NODE_UNAVAILABLE; exit 1; }
+          NODE_BIN=$(printf '%s\n' "${bins[@]}" | sort -V | tail -1)
+          CHROME=$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)
+          test -n "$CHROME" && test -x "$CHROME" || { echo PAY679_CHROME_UNAVAILABLE; exit 1; }
+          printf 'PAY679_NODE=%s\nPAY679_CHROME=%s\n' "$NODE_BIN" "$CHROME" >> "$GITHUB_ENV"
+          dep="$PAY_QA_WORK/dependency-staging"
+          mkdir -m 700 "$dep"
+          cp "$PAY_QA_WORK/lab/pay679-ui/package.json" "$dep/"
+          cd "$dep"
+          env -i HOME="$dep" PATH="$(dirname "$NODE_BIN"):/usr/bin:/bin" npm install --ignore-scripts --no-audit --no-fund --package-lock=false >"$dep/npm.log" 2>&1 || { echo PAY679_DEPENDENCY_INSTALL_FAILED; grep -oE 'npm (error|ERR!) code [A-Z0-9]+' "$dep/npm.log" | sort -u || true; exit 1; }
+          mv node_modules "$PAY_QA_WORK/node_modules"
+          cd "$PAY_QA_WORK"
+          rm -rf -- "$dep"
+          echo PAY679_PINNED_UI_DEPENDENCIES_READY
+      - name: Typecheck and run React consent UI in loopback-only namespace
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          cd "$PAY_QA_WORK"
+          cat > "$PAY_QA_WORK/ui-qa.sh" <<'SH'
+          set -euo pipefail
+          cd "$1"
+          node="$2"
+          chrome="$3"
+          "$node" node_modules/typescript/bin/tsc --noEmit --strict --jsx react-jsx --module ESNext --moduleResolution Bundler --target ES2022 --skipLibCheck lab/pay679-ui/entry.tsx > "$1/types.log" 2>&1 || { echo PAY679_TYPECHECK_FAILED; grep -oE 'error TS[0-9]+' "$1/types.log" | sort -u || true; exit 1; }
+          echo PAY679_TYPECHECK_OK
+          node_modules/@esbuild/linux-x64/bin/esbuild lab/pay679-ui/entry.tsx --bundle --platform=browser --format=iife --jsx=automatic --outfile="$1/ui.js" > "$1/build.log" 2>&1 || { echo PAY679_UI_BUILD_FAILED; exit 1; }
+          echo PAY679_UI_BUILD_OK
+          "$node" --no-warnings lab/pay679-ui/proof.mjs "$1/ui.js" "$chrome" "$1/shots" > "$1/proof.log" 2>&1 || { echo PAY679_UI_PROOF_FAILED; grep -oE 'BROWSER_START_FAILED|BROWSER_PAGE_FAILED|UI_INTERACTION_FAILED|VISUAL_CAPTURE_INCOMPLETE|QA input refused' "$1/proof.log" | sort -u || true; exit 1; }
+          grep -qx 'PAY679_CONSENT_VISUAL_OK stages=5' "$1/proof.log"
+          grep -oE 'PAY679_SHOT [a-z]+ bytes=[0-9]+ sha256=[a-f0-9]{64}' "$1/proof.log"
+          echo PAY679_CONSENT_VISUAL_OK
+          SH
+          sudo -n unshare --net -- /bin/bash -eu -c '
+            /usr/sbin/ip link set lo up
+            test "$(/usr/sbin/ip -o link show | wc -l)" -eq 1
+            exec /usr/bin/setpriv --reuid="$1" --regid="$2" --clear-groups --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- /usr/bin/env -i HOME="$3" PATH=/usr/bin:/bin /bin/bash "$3/ui-qa.sh" "$3" "$4" "$5"
+          ' _ "$(id -u)" "$(id -g)" "$PAY_QA_WORK" "$PAY679_NODE" "$PAY679_CHROME"
+      - name: Upload visual evidence
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pay679-consent-visual
+          path: ${{ env.PAY_QA_WORK }}/shots/*.png
+          retention-days: 7
+          if-no-files-found: error
+      - name: Remove private staging
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -n "${PAY_QA_WORK:-}" ]]; then
+            case "$PAY_QA_WORK" in "$RUNNER_TEMP"/apois-pay679-*) rm -rf -- "$PAY_QA_WORK" ;; *) exit 1 ;; esac
+            test ! -e "$PAY_QA_WORK"
+          fi
+          echo PAY679_PRIVATE_STAGING_REMOVED

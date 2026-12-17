@@ -94,7 +94,7 @@ jobs:
           echo PAY679_TYPECHECK_OK
           node_modules/@esbuild/linux-x64/bin/esbuild lab/pay679-ui/entry.tsx --bundle --platform=browser --format=iife --jsx=automatic --outfile="$1/ui.js" > "$1/build.log" 2>&1 || { echo PAY679_UI_BUILD_FAILED; exit 1; }
           echo PAY679_UI_BUILD_OK
-          "$node" --no-warnings lab/pay679-ui/proof.mjs "$1/ui.js" "$chrome" "$1/shots" > "$1/proof.log" 2>&1 || { echo PAY679_UI_PROOF_FAILED; grep -oE 'BROWSER_START_FAILED|BROWSER_PAGE_FAILED|UI_INTERACTION_FAILED|VISUAL_CAPTURE_INCOMPLETE|QA input refused' "$1/proof.log" | sort -u || true; exit 1; }
+          "$node" --no-warnings lab/pay679-ui/proof.mjs "$1/ui.js" "$chrome" "$1/shots" > "$1/proof.log" 2>&1 || { echo PAY679_UI_PROOF_FAILED; grep -oE 'Error: [A-Za-z_ ]+' "$1/proof.log" | head -3 || true; exit 1; }
           grep -qx 'PAY679_CONSENT_VISUAL_OK stages=5' "$1/proof.log"
           grep -oE 'PAY679_SHOT [a-z]+ bytes=[0-9]+ sha256=[a-f0-9]{64}' "$1/proof.log"
           echo PAY679_CONSENT_VISUAL_OK
